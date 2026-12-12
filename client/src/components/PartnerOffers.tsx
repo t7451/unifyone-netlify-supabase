@@ -29,9 +29,9 @@ interface PartnerOffersProps {
  * PartnerOffers -- contextual, disclosed affiliate/partner cards.
  *
  * Renders nothing when no offers match, so it is safe to drop anywhere.
- * Every outbound link is rel="sponsored nofollow noopener" and fires the
- * existing first-party outbound-click tracker so conversions can be attributed
- * without a third-party pixel.
+ * All offer links are rel="sponsored nofollow noopener". Explicit offers
+ * use only the site's consent-gated outbound listener to avoid counting
+ * clicks twice; the default category offer handlers are unchanged.
  */
 export default function PartnerOffers({
   offerId,
@@ -85,7 +85,7 @@ export default function PartnerOffers({
               target="_blank"
               rel="sponsored nofollow noopener"
               aria-describedby={offerId ? disclosureId : undefined}
-              onClick={() => trackOutboundClick(o.url)}
+              onClick={offerId ? undefined : () => trackOutboundClick(o.url)}
               className="flex h-full flex-col rounded-lg border bg-card p-4 transition-colors hover:border-primary"
             >
               <span className="text-sm font-semibold text-foreground">

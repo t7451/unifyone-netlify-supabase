@@ -16,7 +16,11 @@ test.beforeEach(async ({ context, baseURL }) => {
         body: "<p>Affiliate destination intercepted by the test</p>",
       });
     }
-    if (url.origin !== origin || url.pathname.startsWith("/api/events")) {
+    if (
+      url.origin !== origin ||
+      url.pathname.startsWith("/api/events") ||
+      url.pathname === "/api/trpc"
+    ) {
       return route.abort();
     }
     if (url.pathname.startsWith("/api/trpc/")) {
@@ -47,6 +51,7 @@ test("Printify appears beside the cost explanation without disrupting the calcul
   await expect(
     page.getByRole("heading", { name: "Reseller Break-Even & Pricing Calculator" })
   ).toBeVisible();
+  await page.getByRole("button", { name: "Essentials only" }).click();
   await page.getByLabel("Item acquisition cost ($)", { exact: true }).fill("10");
   await page.getByLabel("Shipping and packaging you pay ($)", { exact: true }).fill("5");
   await page.getByLabel("Combined percentage fee (%)", { exact: true }).fill("10");
