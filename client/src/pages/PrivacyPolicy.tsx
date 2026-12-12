@@ -186,6 +186,25 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
+            <h2 className="text-xl font-semibold mb-3">Advertising and Affiliate Links</h2>
+            <p>
+              Some links on our public guides are affiliate links. UnifyOne may earn a
+              commission for qualifying purchases or signups. The linked company's
+              own privacy policy applies to its site.
+            </p>
+            <p className="mt-3">
+              Google display ads are not currently running on UnifyOne. If enabled on public
+              pages, Google and other vendors may use cookies, web beacons, IP addresses,
+              or other identifiers to serve and measure ads. Advertising cookies can help
+              select ads based on visits here or to other websites. See{" "}
+              <a className="underline" href="https://policies.google.com/technologies/partner-sites">
+                how Google uses data on partner sites
+              </a>{" "}and manage personalized ads in{" "}
+              <a className="underline" href="https://myadcenter.google.com/">Google My Ad Center</a>.
+            </p>
+          </section>
+
+          <section>
             <h2 className="text-xl font-semibold mb-3">
               8. Children's Privacy
             </h2>
