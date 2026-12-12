@@ -71,13 +71,13 @@ export async function handleTomtomTile(req: Request): Promise<Response> {
     upstream = `https://api.tomtom.com/traffic/map/4/tile/flow/${FLOW_STYLE}/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}`;
   }
 
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 12_000);
   try {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 12_000);
     const res = await fetch(upstream, {
       headers: { Accept: "image/png" },
       signal: ac.signal,
-    }).finally(() => clearTimeout(timer));
+    });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       console.warn(
@@ -103,6 +103,10 @@ export async function handleTomtomTile(req: Request): Promise<Response> {
       status: 502,
       headers: corsHeaders(),
     });
+  } finally {
+    // Clear only after the body has been read, so a stalled body is still
+    // cut off at 12 seconds.
+    clearTimeout(timer);
   }
 }
 
