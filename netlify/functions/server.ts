@@ -16,6 +16,7 @@
  */
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import "../../server/_core/sentry";
+import { handleTomtomTile, isTomtomTilePath } from "./_lib/tomtomTile.js";
 
 // ── Cold-start env sanity check (non-fatal — logs loudly, never crashes) ───
 const REQUIRED_VARS = [
@@ -58,6 +59,13 @@ async function getNonTrpcHandler() {
 // ── Main handler ─────────────────────────────────────────────────────────────
 
 export default async (req: Request): Promise<Response> => {
+  // RoutePulse traffic tiles. Netlify sends /api/tomtom-traffic-tile/* to this
+  // /api/* catch-all instead of the dedicated function, so serve it here
+  // rather than letting tRPC answer 404.
+  if (isTomtomTilePath(new URL(req.url).pathname)) {
+    return handleTomtomTile(req);
+  }
+
   // CORS preflight
   if (req.method === "OPTIONS") {
     return new Response(null, {
