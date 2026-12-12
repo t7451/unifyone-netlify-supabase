@@ -3,12 +3,15 @@
  * on the free tool pages and comparison content.
  *
  * MONETIZATION MODEL
- * Each offer's outbound URL is resolved from a build-time env var (VITE_AFF_*)
+ * Category-based offer URLs resolve from a build-time env var (VITE_AFF_*)
  * so the real affiliate/referral link (with your tracking ID) is injected at
  * deploy time and never committed to the repo. Until an env var is set, the
  * offer falls back to the partner's plain homepage -- the CTA still works and
  * is honest, it simply isn't monetized yet. That means this ships safely today
  * and starts earning the moment you paste your links into Netlify env vars.
+ *
+ * Individually enabled, verified PartnerStack placements use public referral
+ * URLs and are opted into by ID, not shown by the category defaults.
  *
  * Vite statically replaces `import.meta.env.VITE_*` only for literal member
  * access, so each URL is referenced directly (no dynamic bracket lookup).
@@ -26,7 +29,9 @@ export type OfferCategory =
   | "mileage"
   | "banking"
   | "gas"
-  | "insurance";
+  | "insurance"
+  | "print-on-demand"
+  | "time-tracking";
 
 export interface PartnerOffer {
   id: string;
@@ -151,6 +156,33 @@ export const PARTNER_OFFERS: PartnerOffer[] = [
     homepage: "https://www.stridehealth.com/",
   }),
 ];
+
+// Verified public PartnerStack referral links. Keep these offers opt-in by
+// ID so they do not surface across unrelated guides or tool pages.
+export const EXPLICIT_PARTNER_OFFERS = {
+  printify: {
+    id: "printify",
+    name: "Printify",
+    category: "print-on-demand",
+    blurb:
+      "Pricing a made-to-order item? Check production and shipping for your product and destination, then enter each cost in the calculator once.",
+    cta: "Explore Printify",
+    url: "https://try.printify.com/ppiua3tcg0r8",
+    monetized: true,
+  },
+  "toggl-track": {
+    id: "toggl-track",
+    name: "Toggl Track",
+    category: "time-tracking",
+    blurb:
+      "Log time spent on fixed-price projects, including revisions and admin, to work out what you really earned per hour. Keep using any time tracker your marketplace requires for billing.",
+    cta: "Explore Toggl Track",
+    url: "https://get.toggl.com/hpi4qaqzt91h",
+    monetized: true,
+  },
+} satisfies Record<string, PartnerOffer>;
+
+export type ExplicitPartnerOfferId = keyof typeof EXPLICIT_PARTNER_OFFERS;
 
 /**
  * Which offer categories are relevant to each free tool, in priority order.
