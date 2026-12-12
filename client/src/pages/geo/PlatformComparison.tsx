@@ -1,4 +1,5 @@
 import ReadingLayout from "@/components/ReadingLayout";
+import PartnerOffers from "@/components/PartnerOffers";
 import { Link } from "wouter";
 import PageHead, { buildWebPageJsonLd } from "@/components/PageHead";
 import { SITE_URL } from "@/lib/siteConfig";
@@ -220,6 +221,14 @@ export default function PlatformComparison({ slug }: { slug: string }) {
             ))}
           </div>
         </section>
+
+        {slug === "upwork-vs-fiverr" && (
+          <PartnerOffers
+            offerId="toggl-track"
+            heading="Track the hours a freelance project really takes"
+            className="mb-10 mt-0 pt-6"
+          />
+        )}
 
         <section className="mb-10">
           <h2 className="text-xl font-semibold mb-4">

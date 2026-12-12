@@ -1,5 +1,6 @@
 import { useState } from "react";
 import ToolLayout from "@/components/ToolLayout";
+import PartnerOffers from "@/components/PartnerOffers";
 import PageHead from "@/components/PageHead";
 import { SITE_URL } from "@/lib/siteConfig";
 import { resellerPrice } from "@shared/publicToolMath";
@@ -199,6 +200,13 @@ export default function ResellerBreakEven() {
           platform statement to model the effective costs for your expected
           price and recheck after calculating.
         </p>
+      </section>
+      <PartnerOffers
+        offerId="printify"
+        heading="Estimate print-on-demand fulfillment costs"
+        className="my-8 pt-6"
+      />
+      <section className="my-8 space-y-4">
         <h2 className="font-semibold text-xl">
           Check your current fee schedule
         </h2>
