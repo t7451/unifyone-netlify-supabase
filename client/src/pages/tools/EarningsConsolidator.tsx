@@ -52,14 +52,12 @@ const FAQS: Array<{ q: string; a: string }> = [
 const jsonLd = [
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "WebPage",
     name: "Multi-Platform Gig Earnings Consolidator",
     url: CANONICAL,
     description:
       "Calculate your true hourly rate across DoorDash, Uber Eats, Instacart, and more after expenses. See which app pays best per hour of work.",
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Any",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    isAccessibleForFree: true,
     publisher: {
       "@type": "Organization",
       name: "1Commerce / UnifyOne",

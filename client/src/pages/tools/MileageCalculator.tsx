@@ -53,14 +53,12 @@ const FAQS = [
 const jsonLd = [
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "WebPage",
     name: "Business Mileage Deduction Calculator",
     url: CANONICAL,
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Any",
     description:
       "Estimate eligible business mileage deductions using verified IRS rate periods, including both 2026 periods. A deduction is not a cash payment.",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    isAccessibleForFree: true,
     publisher: {
       "@type": "Organization",
       name: "1Commerce / UnifyOne",

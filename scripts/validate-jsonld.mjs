@@ -10,15 +10,26 @@
  * Checks each required tools/*.tsx for:
  *   • const jsonLd array declared
  *   • "@context": "https://schema.org" present
- *   • "@type": "WebApplication" block with applicationCategory
+ *   • "@type": "WebPage" block with name and url
+ *   • no app-type block (see below)
  *   • "@type": "FAQPage" block with mainEntity mapped from a FAQS array
  *   • FAQS array is non-empty (>20 chars of content)
+ *
+ * Site-wide, it also rejects SoftwareApplication / WebApplication /
+ * MobileApplication / VideoGame blocks in any client source, index.html or
+ * the prerender plugin unless the same file carries `aggregateRating` or
+ * `review`. Google's software-app rich results require one of those two;
+ * without them every page carrying the block fails rich-results validation
+ * (Ahrefs reported it on all 231 crawled pages of 1commerce.online). Tools
+ * are described as free WebPages (isAccessibleForFree) and plans as a
+ * Service with an OfferCatalog instead. Only add an app type back together
+ * with genuine, visible ratings or reviews.
  *
  * Usage:  node scripts/validate-jsonld.mjs
  * Exit 1 on any failure, 0 on success.
  */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const TOOLS_DIR = resolve(process.cwd(), "client/src/pages/tools");
@@ -94,16 +105,16 @@ for (const filename of REQUIRED_TOOLS) {
   ok =
     check(
       src,
-      '"@type": "WebApplication" block',
-      /"@type":\s*"WebApplication"/,
-      "tool pages require a WebApplication structured-data block"
+      '"@type": "WebPage" block',
+      /"@type":\s*"WebPage"/,
+      "tool pages require a WebPage structured-data block"
     ) && ok;
   ok =
     check(
       src,
-      "applicationCategory field",
-      /applicationCategory:/,
-      'WebApplication requires applicationCategory (e.g. "FinanceApplication")'
+      "WebPage url field",
+      /url:\s*(?:CANONICAL\b|canonical\b|`\$\{SITE_URL\}\/tools\/)/,
+      "the WebPage block must set url to the page's canonical URL"
     ) && ok;
   ok =
     check(
@@ -142,7 +153,51 @@ for (const filename of REQUIRED_TOOLS) {
   }
 }
 
-const passed = REQUIRED_TOOLS.length - failures;
+// ── Site-wide: no software-app blocks without ratings or reviews ──────────
+const APP_TYPE_RE =
+  /["']@type["']\s*:\s*["'](SoftwareApplication|WebApplication|MobileApplication|VideoGame)["']/;
+const RATING_RE = /\b(aggregateRating|review)\b\s*["']?\s*:/;
+
+function collectSources(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) collectSources(full, out);
+    else if (
+      /\.(tsx?|html)$/.test(entry.name) &&
+      !/\.test\.tsx?$/.test(entry.name)
+    )
+      out.push(full);
+  }
+  return out;
+}
+
+const SITEWIDE_FILES = [
+  ...collectSources(resolve(process.cwd(), "client/src")),
+  resolve(process.cwd(), "client/index.html"),
+  resolve(process.cwd(), "vite-plugin-prerender-seo.ts"),
+].filter(existsSync);
+
+let appTypeFailures = 0;
+for (const file of SITEWIDE_FILES) {
+  const src = readFileSync(file, "utf-8");
+  const match = src.match(APP_TYPE_RE);
+  if (match && !RATING_RE.test(src)) {
+    console.error(
+      `FAIL [${file.replace(process.cwd() + "/", "")}]: "${match[1]}" block without aggregateRating or review`
+    );
+    console.error(
+      "        hint: Google rejects software-app items without ratings; use WebPage (tools) or Service (plans)"
+    );
+    appTypeFailures++;
+  }
+}
+console.log(
+  `Software-app schema check: ${SITEWIDE_FILES.length} files scanned, ${appTypeFailures} failing`
+);
+failures += appTypeFailures;
+
+const passed = Math.max(REQUIRED_TOOLS.length - failures, 0);
 console.log(
   `JSON-LD source validation: ${passed}/${REQUIRED_TOOLS.length} passed`
 );

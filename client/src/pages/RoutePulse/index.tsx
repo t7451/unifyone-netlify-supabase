@@ -238,14 +238,12 @@ const CANONICAL = `${SITE_URL}/tools/route-pulse`;
 const jsonLd = [
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "WebPage",
     name: "RoutePulse — AI Route Intelligence",
     url: CANONICAL,
     description:
       "Free route checker that scores a driving route using live incident data and an AI explanation, so gig drivers can spot trouble before it hits mainstream traffic apps.",
-    applicationCategory: "TransportationApplication",
-    operatingSystem: "Any",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    isAccessibleForFree: true,
     publisher: {
       "@type": "Organization",
       name: "1Commerce / UnifyOne",

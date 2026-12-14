@@ -114,13 +114,11 @@ export default function TaxPlanningCalculator({ tool }: { tool: Tool }) {
   const jsonLd = [
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
+      "@type": "WebPage",
       name: meta.title,
       description: meta.description,
       url: canonical,
-      applicationCategory: "FinanceApplication",
-      operatingSystem: "Any",
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      isAccessibleForFree: true,
     },
     {
       "@context": "https://schema.org",
