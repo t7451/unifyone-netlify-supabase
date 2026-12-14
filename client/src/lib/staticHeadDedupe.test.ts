@@ -88,11 +88,58 @@ describe("StaticHeadRegistry", () => {
     expect(staticTitle.removed).toBe(false);
   });
 
-  it("removes every static duplicate for a key", () => {
+  it("detaches every static duplicate for a key", () => {
     const a = el("meta", { name: "description" });
     const b = el("meta", { name: "description" });
     const registry = new StaticHeadRegistry([a, b]);
     expect(registry.handleAdded(el("meta", { name: "description" }))).toBe(2);
     expect(a.removed && b.removed).toBe(true);
+  });
+
+  it("hands the static tags back when React's last tag for a key unmounts", () => {
+    const staticTitle = el("title");
+    const staticDesc = el("meta", { name: "description" });
+    const registry = new StaticHeadRegistry([staticTitle, staticDesc]);
+    const reactTitle = el("title");
+    registry.handleAdded(reactTitle);
+    expect(staticTitle.removed).toBe(true);
+
+    reactTitle.remove();
+    expect(registry.handleRemoved(reactTitle)).toEqual([staticTitle]);
+    // The description was never replaced, so nothing to restore for it.
+    expect(registry.handleRemoved(el("meta", { name: "description" }))).toEqual(
+      []
+    );
+  });
+
+  it("does not restore while another React tag for the key is mounted", () => {
+    const staticTitle = el("title");
+    const registry = new StaticHeadRegistry([staticTitle]);
+    const oldTitle = el("title");
+    const newTitle = el("title");
+    registry.handleAdded(oldTitle);
+    registry.handleAdded(newTitle);
+    oldTitle.remove();
+    expect(registry.handleRemoved(oldTitle)).toEqual([]);
+  });
+
+  it("detaches restored static tags again when React adds a new one", () => {
+    const staticTitle = el("title");
+    const registry = new StaticHeadRegistry([staticTitle]);
+    const first = el("title");
+    registry.handleAdded(first);
+    first.remove();
+    const [restored] = registry.handleRemoved(first);
+    expect(restored).toBe(staticTitle);
+    staticTitle.removed = false; // re-attached by the observer
+    registry.handleAdded(el("title"));
+    expect(staticTitle.removed).toBe(true);
+  });
+
+  it("ignores removals of static or unkeyed elements", () => {
+    const staticTitle = el("title");
+    const registry = new StaticHeadRegistry([staticTitle]);
+    expect(registry.handleRemoved(staticTitle)).toEqual([]);
+    expect(registry.handleRemoved(el("script"))).toEqual([]);
   });
 });
