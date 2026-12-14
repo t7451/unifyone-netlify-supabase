@@ -23,7 +23,7 @@ function buildJsonLd(page: SeoPage, canonical: string) {
         url: `${SITE_URL}/`,
       },
       about: {
-        "@type": "SoftwareApplication",
+        "@type": "Brand",
         name: "UnifyOne",
         alternateName: [
           "UnifOne",
@@ -35,7 +35,6 @@ function buildJsonLd(page: SeoPage, canonical: string) {
           "UnifyOne Solutions",
           "PNW Enterprises",
         ],
-        applicationCategory: "BusinessApplication",
       },
       publisher: {
         "@type": "Organization",
