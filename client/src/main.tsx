@@ -18,6 +18,7 @@ import "./lib/metaPixelInit";
 import "./lib/analyticsInit";
 import "./lib/apolloInit";
 import "./lib/impactCapture";
+import { installStaticHeadDedupe } from "./lib/staticHeadDedupe";
 
 const FETCH_TIMEOUT_MS = 15_000;
 // Kai/LLM calls can legitimately take much longer than ordinary queries —
@@ -130,6 +131,10 @@ function initializeApp() {
     }
 
     console.log("[UnifyOne] Initializing React application...");
+
+    // Drop the static <title>/<meta>/canonical from index.html once React 19
+    // hoists the page's own tags, so rendered pages never carry duplicates.
+    installStaticHeadDedupe();
 
     createRoot(rootElement).render(
       <HelmetProvider>

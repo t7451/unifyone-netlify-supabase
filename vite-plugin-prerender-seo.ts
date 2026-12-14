@@ -119,7 +119,7 @@ function pageJsonLdScripts(
         url: `${origin}/`,
       },
       about: {
-        "@type": "SoftwareApplication",
+        "@type": "Brand",
         name: "UnifyOne",
         alternateName: [
           "UnifOne",
@@ -131,7 +131,6 @@ function pageJsonLdScripts(
           "UnifyOne Solutions",
           "PNW Enterprises",
         ],
-        applicationCategory: "BusinessApplication",
       },
       publisher: {
         "@type": "Organization",

@@ -174,6 +174,18 @@
               "https://x.com/unifyone",
               "https://1commerce.online"
             ],
+            "brand": {
+              "@type": "Brand",
+              "name": "UnifyOne",
+              "alternateName": [
+                "UnifyOne Commerce",
+                "1Commerce UnifyOne",
+                "OneCommerce",
+                "UnifyOne Solutions"
+              ],
+              "description": "Earnings, mileage and tax tracking for gig and 1099 workers: shift and earnings tracking across apps, IRS mileage capture, quarterly estimated-tax planning and planning calculators.",
+              "url": "__APP_URL__/"
+            },
             "knowsAbout": [
               "Gig economy earnings tracking",
               "1099 self-employment taxes",
@@ -193,63 +205,6 @@
             "publisher": {
               "@id": "__APP_URL__/#organization"
             }
-          },
-          {
-            "@type": "SoftwareApplication",
-            "@id": "__APP_URL__/#software",
-            "name": "UnifyOne",
-            "alternateName": [
-              "UnifyOne Commerce",
-              "1Commerce UnifyOne",
-              "OneCommerce",
-              "1-commerce",
-              "1Commerce",
-              "UnifyOne Solutions"
-            ],
-            "applicationCategory": "FinanceApplication",
-            "applicationSubCategory": "Gig worker earnings & tax tracking",
-            "operatingSystem": "Web",
-            "description": "Track shifts, earnings, expenses, and mileage, and use planning calculators for independent work.",
-            "url": "__APP_URL__/",
-            "screenshot": "/og-image.png",
-            "featureList": [
-              "Earnings tracking across gig apps",
-              "Automatic IRS mileage capture",
-              "Quarterly estimated-tax alerts (Form 1040-ES)",
-              "Self-employment tax estimates for 1099 workers",
-              "GigIQ shift intelligence",
-              "Money Manager — budgeting and earnings forecasts",
-              "Kai AI sidekick for earnings and tax questions",
-              "Consolidated income across multiple platforms"
-            ],
-            "author": {
-              "@id": "__APP_URL__/#organization"
-            },
-            "publisher": {
-              "@id": "__APP_URL__/#organization"
-            },
-            "offers": [
-              {
-                "@type": "Offer",
-                "name": "Gig Starter",
-                "price": "0",
-                "priceCurrency": "USD",
-                "description": "Shift tracker, mileage log, tax calculators, and 25 AI requests per month."
-              },
-              {
-                "@type": "Offer",
-                "name": "Gig Pro",
-                "price": "4.99",
-                "priceCurrency": "USD",
-                "description": "Unlimited saved history, a year-round tax dashboard, priority support, and 250 AI requests per month.",
-                "priceSpecification": {
-                  "@type": "UnitPriceSpecification",
-                  "price": "4.99",
-                  "priceCurrency": "USD",
-                  "unitText": "MONTH"
-                }
-              }
-            ]
           }
         ]
       }
@@ -259,11 +214,10 @@
 
     <!-- ── Meta Pixel — initialised via /src/lib/metaPixelInit.ts (CSP-safe) ── -->
 
-    <!-- ── Plausible Analytics (1commerce.online) ──────────────────────── -->
-    <script
-      async
-      src="https://plausible.io/js/pa-SMw2-ywQPeiG-CihXqa2Z.js"
-    ></script>
+    <!-- Plausible Analytics tag removed 2026-12-14: its site script started
+         returning 404 (flagged as broken JavaScript on every page).
+         userTracking.ts no-ops without it; add a fresh snippet here if a
+         Plausible site is set up again. -->
 
     <!-- ── Initial loader spinner (displayed before JS hydrates) ────────── -->
     <style>
