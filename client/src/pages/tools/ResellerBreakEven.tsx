@@ -57,12 +57,10 @@ const FAQS = [
 const jsonLd = [
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "WebPage",
     name: "Reseller Break-Even & Pricing Calculator",
     url: `${SITE_URL}/tools/reseller-break-even`,
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Any",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    isAccessibleForFree: true,
   },
   {
     "@context": "https://schema.org",

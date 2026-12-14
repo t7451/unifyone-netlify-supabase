@@ -122,14 +122,12 @@ const FAQS = [
 const jsonLd = [
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "WebPage",
     name: "Work Profit and Hourly Rate Planner",
     url: CANONICAL,
     description:
       "Compare delivery, rideshare and freelance work after editable actual business costs and a user-chosen tax reserve.",
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Any",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    isAccessibleForFree: true,
     publisher: {
       "@type": "Organization",
       name: "1Commerce / UnifyOne",

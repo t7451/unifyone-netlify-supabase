@@ -27,12 +27,10 @@ const FAQS = [
 const jsonLd = [
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "WebPage",
     name: "Payout Timing & Cash-Flow Planner",
     url: `${SITE_URL}/tools/cashflow-tracker`,
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Any",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    isAccessibleForFree: true,
   },
   {
     "@context": "https://schema.org",

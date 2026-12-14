@@ -19,23 +19,33 @@ const JSON_LD = [
   },
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
+    "@type": "Service",
     name: "UnifyOne",
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Web",
-    offers: GIG_PLAN_CATALOG.map(plan => ({
-      "@type": "Offer",
-      name: plan.name,
-      price: String(plan.monthlyPriceCents / 100),
-      priceCurrency: "USD",
-      url: SITE_URL + "/pricing",
-      priceSpecification: {
-        "@type": "UnitPriceSpecification",
+    serviceType: "Earnings, mileage and tax tracking for gig and 1099 workers",
+    url: SITE_URL + "/",
+    areaServed: "US",
+    provider: {
+      "@type": "Organization",
+      name: "1Commerce Solutions",
+      url: SITE_URL,
+    },
+    hasOfferCatalog: {
+      "@type": "OfferCatalog",
+      name: "UnifyOne plans",
+      itemListElement: GIG_PLAN_CATALOG.map(plan => ({
+        "@type": "Offer",
+        name: plan.name,
         price: String(plan.monthlyPriceCents / 100),
         priceCurrency: "USD",
-        unitText: "MONTH",
-      },
-    })),
+        url: SITE_URL + "/pricing",
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price: String(plan.monthlyPriceCents / 100),
+          priceCurrency: "USD",
+          unitText: "MONTH",
+        },
+      })),
+    },
   },
   {
     "@context": "https://schema.org",
