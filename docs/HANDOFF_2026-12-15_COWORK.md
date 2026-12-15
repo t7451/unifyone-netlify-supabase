@@ -39,16 +39,23 @@
 - Caveat: Netlify env was **not** inspected (no access). Confirm via Netlify UI/connector before acting. Health function and server function could theoretically have different env scopes.
 - `TODO.md` states the `plans` table must be seeded with real Stripe price IDs (`pnpm seed:plans`) before anyone can subscribe — **unverified whether done in prod.**
 
-### P1 — Features that look finished but aren't (May audit, partly re-verified)
+### P1 — Features that look finished but aren't (handled on `claude/handoff-step2-stubs`, not yet merged)
 
-- `social.publish` posts natively only to Bluesky and Mastodon (`server/lib/providers/`); other platforms have no native backend. Label or hide those only, not publishing as a whole. `social.connectAccount`/OAuth: `socialAccountStore.ts:130` now sets `isConnected: true` somewhere — **re-verify the real connect flow before deciding wire vs hide.**
-- `client/src/pages/AuthorizationHub.tsx` — UI shell, "Simulate Connect" button, state lost on refresh.
-- `client/src/pages/MasterControl.tsx` Kai chat tab — local mock (rest of the page is real).
-- `webhook_events` pending rows have no consumer; `developer.retryWebhook` just re-marks pending. (`server/db/webhooks.ts`, `server/n8nWebhook.ts`)
-- Automation trigger selector advertises 15 events; only a subset has producers (`order.created`, `payment.succeeded`, `social.post.published`, lead events seen). **Not re-counted** against all 15.
-- Clipper: user `createJob` and the worker default to `basic` (the real pipeline); only the admin `testJob` defaults to `stub`. Not a user-facing stub.
-- n8n receiver stub text no longer matched by grep — probably fixed; verify.
-- ~~`registerBillingFetchRoutes` stub~~ **Resolved:** a real handler exists in `server/creditBilling/routes.ts`, re-exported by `server/billing.ts`.
+Fixed there, with server tests in `server/deadFeatureCleanup.test.ts` (UI changes not clicked through):
+
+- Social composer offered no platform that could actually post. Bluesky and Mastodon added; others labeled copy-only. Publishing from that page no longer awards share credits.
+- Credit redemption deducted credits without applying a discount. Removed; balances unchanged.
+- Notification Triggers tab saved settings nothing read. Hidden; trigger delete now tenant-scoped.
+- Developer Hub webhook retry had no consumer. Removed.
+- Automation selector listed lead and referral events that never fire for a tenant. Removed.
+
+Already fine or gone when checked: AuthorizationHub (file removed), Kai chat (real), social connect (real), billing fetch routes (real), clipper (user jobs run `basic`), n8n receiver (verifies and stores).
+
+Open, needs Keith:
+
+- Connecting a social account is platform-admin only (`connectedAccounts` uses `adminProcedure`), so customers cannot use native posting.
+- `referral.awardSocialShare` grants credits on request with no proof of a share (still called from the Referrals page).
+- `TermsOfService.tsx` still describes credit redemption.
 
 ### P2 — Documentation / structure
 
