@@ -20,13 +20,13 @@
 
 ## 3. Verified baseline (2026-12-15, fresh `pnpm install`)
 
-| Check                                                                         | Result                                                                                                             |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `pnpm check`                                                                  | 0 errors                                                                                                           |
-| `pnpm lint`                                                                   | 0 errors, 15 warnings (all `react-refresh/only-export-components`)                                                 |
-| `pnpm test`                                                                   | 1,284 passed, 7 skipped, 0 failed (127 files, ~22s)                                                                |
-| Prod `GET https://1commerce.online/api/health`                                | 200; db ok, stripe ok, **resend: unconfigured, redis: unconfigured**                                               |
-| May-audit §2 cross-tenant leak (dealflow/pixelforge/terpforge/knowledgeGraph) | **Fixed** — all pass `authoritativeTenantId`; `masterControl.askKai` is owner-gated; `mcp.service` normalizes args |
+| Check                                                                         | Result                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                                  | 0 errors                                                                                                                                                                                                                                                      |
+| `pnpm lint`                                                                   | 0 errors, 15 warnings (all `react-refresh/only-export-components`)                                                                                                                                                                                            |
+| `pnpm test`                                                                   | 1,284 passed, 7 skipped, 0 failed (127 files, ~22s)                                                                                                                                                                                                           |
+| Prod `GET https://1commerce.online/api/health`                                | 200; db ok, stripe ok, **resend: unconfigured, redis: unconfigured**                                                                                                                                                                                          |
+| May-audit §2 cross-tenant leak (dealflow/pixelforge/terpforge/knowledgeGraph) | **Fixed** for dealflow/pixelforge/terpforge (`authoritativeTenantId`); `knowledgeGraph` sends the tenant id as `x-cortex-user-id`, and the Graph Worker's enforcement is **unverified**; `masterControl.askKai` is owner-gated; `mcp.service` normalizes args |
 
 ## 4. Findings, in priority order
 
@@ -40,19 +40,19 @@
 
 - **Order matters for email.** Verify the `1commerce.online` sending domain in Resend **before** setting `RESEND_API_KEY`. All mail is sent from `hello@1commerce.online`, and once a key exists sign-in requires a verified email (`server/_core/customAuth.ts`), so a key without a verified domain can lock new signups out.
 
-- `RESEND_API_KEY` is not set in the live function env (health probe reads it directly). Consequences: signups are auto-marked verified with no email (`server/_core/index.ts:74-78`), team invites silently skip email (`server/routers/team/team.service.ts:~118`), password reset / verification / blueprint emails / deploy notifier can't send.
-- `UPSTASH_REDIS_REST_URL/TOKEN` unset → rate limiting not distributed. (Startup hard-fail lives in the Express entry `server/_core/index.ts:127`, not the Netlify function, so prod boots anyway.)
+- The health function reports `RESEND_API_KEY` unset. If the server function lacks it too: signups are auto-marked verified with no email (`server/_core/index.ts:74-78`), team invites silently skip email (`server/routers/team/team.service.ts:~118`), password reset / verification / blueprint emails / deploy notifier can't send.
+- `UPSTASH_REDIS_REST_URL/TOKEN` also reported unset by the health function; if so for the server too, rate limiting is not distributed. (Startup hard-fail lives in the Express entry `server/_core/index.ts:127`, not the Netlify function, so prod boots anyway.)
 - Caveat: Netlify env was **not** inspected (no access). Confirm via Netlify UI/connector before acting. Health function and server function could theoretically have different env scopes.
 - `TODO.md` states the `plans` table must be seeded with real Stripe price IDs (`pnpm seed:plans`) before anyone can subscribe — **unverified whether done in prod.**
 
 ### P1 — Features that look finished but aren't (May audit, partly re-verified)
 
-- `social.publish` only flips a DB row; no posting backend. `social.connectAccount`/OAuth: `socialAccountStore.ts:130` now sets `isConnected: true` somewhere — **re-verify the real connect flow before deciding wire vs hide.**
+- `social.publish` posts natively only to Bluesky and Mastodon (`server/lib/providers/`); other platforms have no native backend. Label or hide those only, not publishing as a whole. `social.connectAccount`/OAuth: `socialAccountStore.ts:130` now sets `isConnected: true` somewhere — **re-verify the real connect flow before deciding wire vs hide.**
 - `client/src/pages/AuthorizationHub.tsx` — UI shell, "Simulate Connect" button, state lost on refresh.
 - `client/src/pages/MasterControl.tsx` Kai chat tab — local mock (rest of the page is real).
 - `webhook_events` pending rows have no consumer; `developer.retryWebhook` just re-marks pending. (`server/db/webhooks.ts`, `server/n8nWebhook.ts`)
 - Automation trigger selector advertises 15 events; only a subset has producers (`order.created`, `payment.succeeded`, `social.post.published`, lead events seen). **Not re-counted** against all 15.
-- Clipper engine default `"stub"` (path moved; `server/routers/clippers.ts` no longer exists — find it) and `server/lib/clipperWorker.ts:45`.
+- Clipper: user `createJob` and the worker default to `basic` (the real pipeline); only the admin `testJob` defaults to `stub`. Not a user-facing stub.
 - n8n receiver stub text no longer matched by grep — probably fixed; verify.
 - ~~`registerBillingFetchRoutes` stub~~ **Resolved:** a real handler exists in `server/creditBilling/routes.ts`, re-exported by `server/billing.ts`.
 
@@ -73,7 +73,7 @@
 ## 5. Recommended work order
 
 0. **Restore CI** (owner action, see P0).
-1. **Accounts work end to end.** _(Keith supplies keys; Claude does not set Netlify env without approval.)_ Resend domain verification **first**, then the key; Upstash; confirm `seed:plans`. Then run an end-to-end checklist on production or a Netlify deploy preview: signup → verify email → reset password → invite teammate → Stripe checkout (test mode) → webhook → subscription state. Use `OPS_CHECKLIST.md` §3–6 as the base; `pnpm smoke:public` and `pnpm health:probe` exist.
+1. **Accounts work end to end.** _(Keith supplies keys; Claude does not set Netlify env without approval.)_ Resend domain verification **first**, then the key; Upstash; confirm `seed:plans`. Then run an end-to-end checklist on a Netlify deploy preview: signup → verify email → reset password → invite teammate → Stripe checkout (only on a preview confirmed to use a test `STRIPE_SECRET_KEY` and test price IDs, never the live key) → webhook → subscription state. Use `OPS_CHECKLIST.md` §3–6 as the base; `pnpm smoke:public` and `pnpm health:probe` exist.
 2. **Stop shipping stubs.** For each P1 item: wire it or hide it behind a flag/remove from nav. Default to hide (fast, honest). Add a test per change. Remove advertised-but-dead options from the Developer Hub / automation selector.
 3. **Foundation docs (ICM).** Rebuild root `CLAUDE.md` as a ≤80-line router; move detail into `context/references/*.md` (≤200 lines each) and `context/workflows/<name>/CONTEXT.md` (Input→Process→Output→Completion) with load/exclusion tables. Collapse the four TODO files into one dated backlog; mark stale items. Fix `db:push` vs docs. Record the true product description (§2).
 4. **Database audit** (read-only first): table/usage inventory, tenant-scoping check, index review, migration reconciliation. Produce a report before any schema change.
