@@ -269,7 +269,7 @@ export async function upsertTrigger(input: {
   }
 }
 
-export async function deleteTrigger(id: number) {
-  const ok = await repo.deleteTrigger(id);
+export async function deleteTrigger(id: number, tenantId: number) {
+  const ok = await repo.deleteTrigger(id, tenantId);
   return { success: ok };
 }

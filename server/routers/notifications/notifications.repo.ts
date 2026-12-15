@@ -250,9 +250,16 @@ export async function insertTrigger(values: Record<string, unknown>) {
   return result;
 }
 
-export async function deleteTrigger(id: number) {
+export async function deleteTrigger(id: number, tenantId: number) {
   const db = await getDb();
   if (!db) return false;
-  await db.delete(notificationTriggers).where(eq(notificationTriggers.id, id));
+  await db
+    .delete(notificationTriggers)
+    .where(
+      and(
+        eq(notificationTriggers.id, id),
+        eq(notificationTriggers.tenantId, tenantId)
+      )
+    );
   return true;
 }

@@ -14,7 +14,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,24 +24,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Bell,
-  Megaphone,
-  Webhook,
-  Users,
-  Save,
-  Trash2,
-  CheckCheck,
-  Zap,
-  Mail,
-  Slack,
-} from "lucide-react";
+import { Bell, Megaphone, Users, Trash2, CheckCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   DATE_GROUP_ORDER,
   NOTIFICATION_TYPE_OPTIONS,
-  TRIGGER_EVENTS,
   TYPE_ICONS,
 } from "./Notifications.constants";
 import { timeAgo } from "./Notifications.utils";
@@ -50,11 +37,7 @@ import type {
   NotificationDisplayType,
   NotificationType,
 } from "./Notifications.types";
-import {
-  useAdminBroadcast,
-  useNotificationList,
-  useTriggerConfig,
-} from "./useNotifications";
+import { useAdminBroadcast, useNotificationList } from "./useNotifications";
 
 // ── NotificationList (Tier 1 full view) ──────────────────────────────────────
 function NotificationList() {
@@ -442,324 +425,6 @@ function AdminBroadcast() {
   );
 }
 
-// ── TriggerConfig (Tier 4) ────────────────────────────────────────────────────
-function TriggerConfig() {
-  const {
-    tenantId,
-    triggers,
-    isLoading,
-    error,
-    refetch,
-    upsert,
-    deleteTrigger,
-    configs,
-    setConfigs,
-    handleSave,
-  } = useTriggerConfig();
-
-  if (!tenantId) {
-    return (
-      <div className="text-center py-12 text-muted-foreground">
-        <p>No active tenant. Please complete onboarding first.</p>
-      </div>
-    );
-  }
-
-  if (error)
-    return (
-      <div
-        role="alert"
-        className="rounded-xl border border-border bg-card p-5 space-y-3"
-      >
-        <p>Could not load trigger configuration</p>
-        <Button variant="outline" onClick={() => void refetch()}>
-          Retry triggers
-        </Button>
-      </div>
-    );
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2 mb-2">
-        <Webhook className="h-5 w-5 text-primary" />
-        <h3 className="font-semibold text-foreground">
-          Event Trigger Configuration
-        </h3>
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">
-        Configure which channels receive notifications when each platform event
-        fires. Changes are saved per-event.
-      </p>
-
-      {isLoading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div
-              key={i}
-              className="h-24 rounded-lg bg-muted/40 animate-pulse"
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {TRIGGER_EVENTS.map(({ event, label, icon: EventIcon, color }) => {
-            const cfg = configs[event] ?? {};
-            const existingTrigger = triggers.find(t => t.event === event);
-
-            return (
-              <Card key={event} className="border-border bg-muted/40">
-                <CardContent className="pt-4 pb-4">
-                  <div className="flex items-start gap-3">
-                    <div className={cn("mt-0.5 flex-shrink-0", color)}>
-                      <EventIcon className="h-4 w-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-3">
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            {label}
-                          </p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <p className="text-xs text-muted-foreground font-mono">
-                              {event}
-                            </p>
-                            {(() => {
-                              const active = [
-                                cfg.inAppEnabled && "In-app",
-                                cfg.n8nEnabled && "n8n",
-                                cfg.zapierEnabled && "Zapier",
-                                cfg.mailchimpEnabled && "Mailchimp",
-                                cfg.slackEnabled && "Slack",
-                                cfg.emailEnabled && "Email",
-                              ].filter(Boolean);
-                              return active.length > 0 ? (
-                                <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] px-1.5 py-0">
-                                  {active.length} channel
-                                  {active.length !== 1 ? "s" : ""} active
-                                </Badge>
-                              ) : null;
-                            })()}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {existingTrigger && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-11 w-11 text-muted-foreground hover:text-red-400"
-                              onClick={() =>
-                                deleteTrigger.mutate({ id: existingTrigger.id })
-                              }
-                              title="Remove config"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            className="min-h-11 bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30"
-                            onClick={() => handleSave(event)}
-                            disabled={upsert.isPending}
-                          >
-                            <Save className="h-3 w-3 mr-1" />
-                            Save
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Channel toggles */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3">
-                        {/* In-App */}
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={cfg.inAppEnabled}
-                            onCheckedChange={v =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: { ...c[event], inAppEnabled: v },
-                              }))
-                            }
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <Bell className="h-3.5 w-3.5 text-primary" />
-                            <span className="text-xs text-muted-foreground">
-                              In-app
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* n8n */}
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={cfg.n8nEnabled}
-                            onCheckedChange={v =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: { ...c[event], n8nEnabled: v },
-                              }))
-                            }
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <Zap className="h-3.5 w-3.5 text-orange-400" />
-                            <span className="text-xs text-muted-foreground">
-                              n8n webhook
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Zapier */}
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={cfg.zapierEnabled}
-                            onCheckedChange={v =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: { ...c[event], zapierEnabled: v },
-                              }))
-                            }
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <Zap className="h-3.5 w-3.5 text-amber-400" />
-                            <span className="text-xs text-muted-foreground">
-                              Zapier
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Mailchimp */}
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={cfg.mailchimpEnabled}
-                            onCheckedChange={v =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: { ...c[event], mailchimpEnabled: v },
-                              }))
-                            }
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <Mail className="h-3.5 w-3.5 text-yellow-400" />
-                            <span className="text-xs text-muted-foreground">
-                              Mailchimp
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Slack */}
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={cfg.slackEnabled}
-                            onCheckedChange={v =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: { ...c[event], slackEnabled: v },
-                              }))
-                            }
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <Slack className="h-3.5 w-3.5 text-purple-400" />
-                            <span className="text-xs text-muted-foreground">
-                              Slack
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Email */}
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={cfg.emailEnabled}
-                            onCheckedChange={v =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: { ...c[event], emailEnabled: v },
-                              }))
-                            }
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <Mail className="h-3.5 w-3.5 text-blue-400" />
-                            <span className="text-xs text-muted-foreground">
-                              Email alerts
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Conditional inputs */}
-                      {cfg.n8nEnabled && (
-                        <div className="mt-3 space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">
-                            n8n Webhook URL
-                          </Label>
-                          <Input
-                            placeholder="https://your-n8n.example.com/webhook/..."
-                            value={cfg.n8nWebhookUrl}
-                            onChange={e =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: {
-                                  ...c[event],
-                                  n8nWebhookUrl: e.target.value,
-                                },
-                              }))
-                            }
-                            className="min-h-11 text-xs"
-                          />
-                        </div>
-                      )}
-                      {cfg.slackEnabled && (
-                        <div className="mt-3 space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">
-                            Slack Webhook URL
-                          </Label>
-                          <Input
-                            placeholder="https://hooks.slack.com/services/..."
-                            value={cfg.slackWebhookUrl}
-                            onChange={e =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: {
-                                  ...c[event],
-                                  slackWebhookUrl: e.target.value,
-                                },
-                              }))
-                            }
-                            className="min-h-11 text-xs"
-                          />
-                        </div>
-                      )}
-                      {cfg.emailEnabled && (
-                        <div className="mt-3 space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">
-                            Email Recipients (comma-separated)
-                          </Label>
-                          <Input
-                            placeholder="admin@example.com, ops@example.com"
-                            value={cfg.emailRecipients}
-                            onChange={e =>
-                              setConfigs(c => ({
-                                ...c,
-                                [event]: {
-                                  ...c[event],
-                                  emailRecipients: e.target.value,
-                                },
-                              }))
-                            }
-                            className="min-h-11 text-xs"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Main Notifications Page ───────────────────────────────────────────────────
 export default function Notifications() {
   const { user } = useAuth();
@@ -769,7 +434,7 @@ export default function Notifications() {
     <DashboardPageShell
       eyebrow="Your account"
       title="Notification Center"
-      description="Manage your in-app alerts, admin broadcasts, announcements, and event-driven webhook triggers."
+      description="Manage your in-app alerts, admin broadcasts, and announcements."
     >
       {/* Active announcement banners */}
       <AnnouncementBanner />
@@ -802,13 +467,6 @@ export default function Notifications() {
               </TabsTrigger>
             </>
           )}
-          <TabsTrigger
-            value="triggers"
-            className="min-h-11 data-[state=active]:bg-background data-[state=active]:text-foreground"
-          >
-            <Webhook className="h-3.5 w-3.5 mr-1.5" />
-            Triggers
-          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="inbox" className="mt-4">
@@ -825,10 +483,6 @@ export default function Notifications() {
             </TabsContent>
           </>
         )}
-
-        <TabsContent value="triggers" className="mt-4">
-          <TriggerConfig />
-        </TabsContent>
       </Tabs>
     </DashboardPageShell>
   );

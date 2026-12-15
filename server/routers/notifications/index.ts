@@ -204,5 +204,10 @@ export const notificationsRouter = router({
   /** Delete a notification trigger */
   deleteTrigger: protectedProcedure
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => service.deleteTrigger(input.id)),
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.user.tenantId) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "No active tenant" });
+      }
+      return service.deleteTrigger(input.id, ctx.user.tenantId);
+    }),
 });

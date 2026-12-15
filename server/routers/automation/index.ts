@@ -3,13 +3,10 @@ import { protectedProcedure, router } from "../../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import * as service from "./automation.service";
 
-// Available trigger events for the UI selector
+// Trigger events offered in the UI selector. List an event only if some code
+// path calls fireAutomations() for it with a tenantId. Lead events are
+// platform-level (tenantId null) and are skipped by the dispatcher.
 const TRIGGER_EVENTS = [
-  { value: "lead.submitted", label: "New Lead Submitted" },
-  { value: "lead.status.contacted", label: "Lead Marked Contacted" },
-  { value: "lead.status.qualified", label: "Lead Qualified" },
-  { value: "lead.status.converted", label: "Lead Converted" },
-  { value: "lead.status.lost", label: "Lead Lost" },
   { value: "order.created", label: "New Order Created" },
   { value: "order.status.shipped", label: "Order Shipped" },
   { value: "order.status.delivered", label: "Order Delivered" },
@@ -19,7 +16,6 @@ const TRIGGER_EVENTS = [
   { value: "subscription.activated", label: "Subscription Activated" },
   { value: "subscription.cancelled", label: "Subscription Cancelled" },
   { value: "social.post.published", label: "Social Post Published" },
-  { value: "referral.converted", label: "Referral Converted" },
   { value: "*", label: "All Events (Catch-All)" },
 ];
 

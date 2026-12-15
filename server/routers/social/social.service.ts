@@ -7,7 +7,9 @@ import {
 import { publishStoredPost } from "../../lib/socialScheduler";
 import * as repo from "./social.repo";
 
-type Platform = "twitter" | "instagram" | "linkedin" | "facebook" | "tiktok";
+import type { ComposerPlatform } from "../../../shared/socialPlatforms";
+
+type Platform = ComposerPlatform;
 type Tone =
   | "professional"
   | "casual"
@@ -35,6 +37,9 @@ export interface AiComposeInput {
 export async function aiCompose(input: AiComposeInput) {
   const platformInstructions = input.platforms
     .map(p => {
+      if (p === "bluesky") return "Bluesky: max 300 chars, conversational";
+      if (p === "mastodon")
+        return "Mastodon: max 500 chars, plain and community-minded";
       if (p === "twitter") return "Twitter/X: max 280 chars, punchy and direct";
       if (p === "linkedin")
         return "LinkedIn: professional tone, 1-3 paragraphs, thought leadership";

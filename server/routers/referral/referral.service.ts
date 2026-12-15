@@ -1,9 +1,9 @@
-import { TRPCError } from "@trpc/server";
 import crypto from "crypto";
 import { creditTransactions } from "../../../drizzle/schema";
 import * as repo from "./referral.repo";
 
-// Credit award amounts (100 credits = $1 off next invoice)
+// Credit award amounts. Redemption is not implemented: nothing applies a
+// discount in Stripe yet, so do not add a path that deducts credits until it does.
 const CREDIT_AWARDS = {
   referral_click: 0, // no credits for clicks alone
   referral_signup: 500, // 500 credits when referred user signs up
@@ -191,37 +191,5 @@ export async function getStats(userId: number) {
     conversions,
     totalCreditsEarned,
     referrals: myReferrals.slice(0, 20),
-  };
-}
-
-export async function redeemCredits(userId: number, amount: number) {
-  const db = await repo.requireDb();
-  const balance = await repo.getUserBalance(db, userId);
-
-  if (balance < amount) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: `Insufficient credits. You have ${balance}, need ${amount}.`,
-    });
-  }
-
-  const newBalance = balance - amount;
-  const dollarValue = (amount / 100).toFixed(2);
-
-  await repo.setUserCreditBalance(db, userId, newBalance);
-  await repo.insertCreditTransaction(db, {
-    userId,
-    amount: -amount,
-    type: "redeemed",
-    source: "subscription_redemption",
-    description: `Redeemed ${amount} credits ($${dollarValue} off next invoice)`,
-    balanceAfter: newBalance,
-  });
-
-  return {
-    success: true,
-    creditsRedeemed: amount,
-    dollarValue,
-    newBalance,
   };
 }

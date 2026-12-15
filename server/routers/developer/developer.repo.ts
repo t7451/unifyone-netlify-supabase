@@ -18,8 +18,6 @@ export const developerRepo = {
   ) => db.getFilteredWebhookEvents(...args),
   getWebhookStats: (...args: Parameters<typeof db.getWebhookStats>) =>
     db.getWebhookStats(...args),
-  retryWebhookEvent: (...args: Parameters<typeof db.retryWebhookEvent>) =>
-    db.retryWebhookEvent(...args),
   revokeApiKey: (...args: Parameters<typeof db.revokeApiKey>) =>
     db.revokeApiKey(...args),
   getTenantById: (...args: Parameters<typeof db.getTenantById>) =>

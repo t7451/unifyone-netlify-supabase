@@ -66,11 +66,4 @@ export const referralRouter = router({
   getStats: protectedProcedure.query(async ({ ctx }) => {
     return service.getStats(ctx.user.id);
   }),
-
-  // ── Redeem Credits Against Subscription ────────────────────────────────────
-  redeemCredits: protectedProcedure
-    .input(z.object({ amount: z.number().min(100).max(10000) }))
-    .mutation(async ({ ctx, input }) => {
-      return service.redeemCredits(ctx.user.id, input.amount);
-    }),
 });

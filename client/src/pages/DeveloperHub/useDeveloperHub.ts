@@ -101,7 +101,6 @@ export function useApiKeysTab() {
 
 // ─── Webhook Logs Tab ─────────────────────────────────────────────────────────
 export function useWebhooksTab() {
-  const utils = trpc.useUtils();
   const [limit, setLimit] = useState(50);
   const [filterSource, setFilterSource] = useState<WebhookFilterSource>("all");
   const [filterStatus, setFilterStatus] = useState<WebhookFilterStatus>("all");
@@ -118,15 +117,6 @@ export function useWebhooksTab() {
     { refetchInterval: 10_000 }
   );
 
-  const retry = trpc.developer.retryWebhook.useMutation({
-    onSuccess: () => {
-      toast.success("Queued for retry");
-      utils.developer.webhookLogs.invalidate();
-      utils.developer.webhookStats.invalidate();
-    },
-    onError: e => toast.error(e.message),
-  });
-
   return {
     limit,
     setLimit,
@@ -139,7 +129,6 @@ export function useWebhooksTab() {
     expanded,
     setExpanded,
     logs,
-    retry,
   };
 }
 
