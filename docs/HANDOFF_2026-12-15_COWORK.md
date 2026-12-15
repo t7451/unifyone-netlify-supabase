@@ -30,12 +30,6 @@
 
 ## 4. Findings, in priority order
 
-### P0 — CI is not running (no gate on `main`)
-
-- GitHub Actions jobs are refused before they start (account-level lock; the reason is shown in each run's annotation). Confirmed 2026-12-14.
-- The newest successful `ci` run is from 2026-06-04, so `pnpm check`, `lint` and `test` have not gated `main` since.
-- Owner action: clear the lock in GitHub billing settings, then re-run the checks on `main`. Until then, run the gates locally before every merge.
-
 ### P0 — Production config gaps (affects client accounts)
 
 - **Order matters for email.** Verify the `1commerce.online` sending domain in Resend **before** setting `RESEND_API_KEY`. All mail is sent from `hello@1commerce.online`, and once a key exists sign-in requires a verified email (`server/_core/customAuth.ts`), so a key without a verified domain can lock new signups out.
@@ -72,7 +66,6 @@
 
 ## 5. Recommended work order
 
-0. **Restore CI** (owner action, see P0).
 1. **Accounts work end to end.** _(Keith supplies keys; Claude does not set Netlify env without approval.)_ Resend domain verification **first**, then the key; Upstash; confirm `seed:plans`. Then run an end-to-end checklist on a Netlify deploy preview: signup → verify email → reset password → invite teammate → Stripe checkout (only on a preview confirmed to use a test `STRIPE_SECRET_KEY` and test price IDs, never the live key) → webhook → subscription state. Use `OPS_CHECKLIST.md` §3–6 as the base; `pnpm smoke:public` and `pnpm health:probe` exist.
 2. **Stop shipping stubs.** For each P1 item: wire it or hide it behind a flag/remove from nav. Default to hide (fast, honest). Add a test per change. Remove advertised-but-dead options from the Developer Hub / automation selector.
 3. **Foundation docs (ICM).** Rebuild root `CLAUDE.md` as a ≤80-line router; move detail into `context/references/*.md` (≤200 lines each) and `context/workflows/<name>/CONTEXT.md` (Input→Process→Output→Completion) with load/exclusion tables. Collapse the four TODO files into one dated backlog; mark stale items. Fix `db:push` vs docs. Record the true product description (§2).
@@ -81,6 +74,7 @@
 
 ## 6. Guardrails
 
+- GitHub Actions is not running (known, account-level), so run the gate below locally.
 - **pnpm only.** Gate before any commit: `pnpm check && pnpm lint && pnpm test`. Pre-commit runs lint-staged (max 20 warnings; currently 15).
 - Every tenant-data query filters by `tenantId` from the JWT, never client input. Webhooks must verify signatures.
 - Drizzle `schema.ts` is source of truth; no schema/prod-DB changes without Keith's explicit OK.
