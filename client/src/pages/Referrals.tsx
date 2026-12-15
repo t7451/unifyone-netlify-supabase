@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import {
   Card,
@@ -12,12 +11,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
   Gift,
@@ -36,7 +29,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
-import IncomeCalculator from "@/components/referral/IncomeCalculator";
 
 const CREDIT_RATES = [
   { action: "Someone clicks your link", credits: 0, note: "Tracking only" },
@@ -93,8 +85,6 @@ const SHARE_TEMPLATES = [
 
 export default function Referrals() {
   const { user } = useAuth();
-  const [redeemAmount, setRedeemAmount] = useState(500);
-  const [redeemDialogOpen, setRedeemDialogOpen] = useState(false);
 
   const {
     data: stats,
@@ -103,17 +93,6 @@ export default function Referrals() {
   } = trpc.referral.getStats.useQuery();
   const { data: transactions } = trpc.referral.getTransactions.useQuery({
     limit: 20,
-  });
-
-  const redeemCredits = trpc.referral.redeemCredits.useMutation({
-    onSuccess: data => {
-      refetchStats();
-      setRedeemDialogOpen(false);
-      toast.success(
-        `Redeemed ${data.creditsRedeemed} credits — $${data.dollarValue} will be applied to your next invoice.`
-      );
-    },
-    onError: e => toast.error(e.message),
   });
 
   const awardShare = trpc.referral.awardSocialShare.useMutation({
@@ -151,7 +130,6 @@ export default function Referrals() {
   };
 
   const creditBalance = stats?.creditBalance ?? 0;
-  const dollarValue = (creditBalance / 100).toFixed(2);
 
   return (
     <div className="space-y-6 p-6">
@@ -161,7 +139,7 @@ export default function Referrals() {
           <Gift className="h-6 w-6 text-violet-400" /> Promote & Earn
         </h1>
         <p className="text-gray-400 text-sm mt-1">
-          Share UnifyOne and earn credits redeemable against your subscription
+          Share UnifyOne and earn credits
         </p>
       </div>
 
@@ -181,21 +159,9 @@ export default function Referrals() {
               <span className="text-violet-300 text-lg">credits</span>
             </div>
             <p className="text-violet-200/70 text-sm">
-              ≈ <span className="text-white font-semibold">${dollarValue}</span>{" "}
-              off your next invoice
-              <span className="text-violet-300/50 ml-1">
-                (100 credits = $1)
-              </span>
+              Credit redemption isn&apos;t available yet. Your balance is saved.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
-              <Button
-                size="sm"
-                className="bg-violet-600 hover:bg-violet-500 text-white"
-                disabled={creditBalance < 100}
-                onClick={() => setRedeemDialogOpen(true)}
-              >
-                <Coins className="h-3.5 w-3.5 mr-1.5" /> Redeem Credits
-              </Button>
               <Button
                 size="sm"
                 variant="outline"
@@ -423,15 +389,9 @@ export default function Referrals() {
                 </div>
               ))}
               <p className="text-[10px] text-muted-foreground pt-1">
-                100 credits = $1 off your next subscription invoice. Min
-                redemption: 100 credits.
+                Credits add up in your balance. Redeeming them isn&apos;t
+                available yet.
               </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6">
-              <IncomeCalculator />
             </CardContent>
           </Card>
 
@@ -476,74 +436,6 @@ export default function Referrals() {
           </Card>
         </div>
       </div>
-
-      {/* Redeem Dialog */}
-      <Dialog open={redeemDialogOpen} onOpenChange={setRedeemDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Redeem Credits</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <div className="rounded-lg bg-muted/50 p-4 space-y-1">
-              <p className="text-sm text-muted-foreground">Available balance</p>
-              <p className="text-3xl font-bold">
-                {creditBalance.toLocaleString()}{" "}
-                <span className="text-lg text-muted-foreground">credits</span>
-              </p>
-              <p className="text-sm text-muted-foreground">
-                ≈ ${dollarValue} value
-              </p>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Credits to redeem</label>
-              <div className="flex gap-2">
-                {[100, 500, 1000, creditBalance]
-                  .filter(
-                    (v, i, a) =>
-                      a.indexOf(v) === i && v <= creditBalance && v > 0
-                  )
-                  .map(v => (
-                    <Button
-                      key={v}
-                      size="sm"
-                      variant={redeemAmount === v ? "default" : "outline"}
-                      className="text-xs"
-                      onClick={() => setRedeemAmount(v)}
-                    >
-                      {v}
-                    </Button>
-                  ))}
-              </div>
-              <Input
-                type="number"
-                min={100}
-                max={creditBalance}
-                step={100}
-                value={redeemAmount}
-                onChange={e => setRedeemAmount(Number(e.target.value))}
-              />
-            </div>
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm">
-              Redeeming <strong>{redeemAmount} credits</strong> ={" "}
-              <strong>${(redeemAmount / 100).toFixed(2)}</strong> off your next
-              invoice
-            </div>
-            <Button
-              className="w-full"
-              disabled={
-                redeemAmount < 100 ||
-                redeemAmount > creditBalance ||
-                redeemCredits.isPending
-              }
-              onClick={() => redeemCredits.mutate({ amount: redeemAmount })}
-            >
-              {redeemCredits.isPending
-                ? "Processing..."
-                : `Redeem ${redeemAmount} Credits`}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

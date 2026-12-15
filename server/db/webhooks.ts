@@ -122,16 +122,3 @@ export async function getWebhookStats(tenantId: number) {
   }
   return result;
 }
-
-/**
- * Mark a failed webhook event as pending so it can be retried.
- * Only allows retrying events that belong to the given tenant.
- */
-export async function retryWebhookEvent(id: number, tenantId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("DB unavailable");
-  await db
-    .update(webhookEvents)
-    .set({ status: "pending", error: null, processedAt: null })
-    .where(and(eq(webhookEvents.id, id), eq(webhookEvents.tenantId, tenantId)));
-}

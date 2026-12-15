@@ -64,7 +64,6 @@ import {
   ShoppingBag,
   Link2,
   Loader2,
-  RotateCcw,
   Search,
   Filter,
 } from "lucide-react";
@@ -716,7 +715,6 @@ function WebhooksTab() {
     expanded,
     setExpanded,
     logs,
-    retry,
   } = useWebhooksTab();
 
   return (
@@ -881,21 +879,6 @@ function WebhooksTab() {
                           <p className="text-xs text-red-400 font-mono">
                             {evt.error}
                           </p>
-                        )}
-                        {evt.status === "failed" && (
-                          <button
-                            disabled={retry.isPending}
-                            onClick={() => retry.mutate({ id: evt.id })}
-                            className="flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 transition-colors disabled:opacity-50"
-                          >
-                            <RotateCcw
-                              className={cn(
-                                "w-3 h-3",
-                                retry.isPending && "animate-spin"
-                              )}
-                            />
-                            Retry this event
-                          </button>
                         )}
                       </div>
                     )}

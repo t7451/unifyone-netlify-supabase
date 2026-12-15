@@ -82,14 +82,6 @@ export const developerRouter = router({
     return service.webhookStats(tenantId);
   }),
 
-  /** Mark a failed webhook event as pending so it is retried on next processing run. */
-  retryWebhook: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      const tenantId = requireTenantId(ctx.user.tenantId);
-      return service.retryWebhook(tenantId, input.id);
-    }),
-
   // ── Platform Health ─────────────────────────────────────────────────────────
 
   /** Quick health check of all platform services from the server side. */

@@ -25,6 +25,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConnectAccounts } from "@/components/social/ConnectAccounts";
 import { toast } from "sonner";
 import {
+  NATIVE_PUBLISH_PLATFORMS,
+  type ComposerPlatform,
+} from "@shared/socialPlatforms";
+import {
   Twitter,
   Instagram,
   Linkedin,
@@ -41,9 +45,24 @@ import {
   Globe,
   TrendingUp,
   Zap,
+  AtSign,
 } from "lucide-react";
 
 const PLATFORMS = [
+  {
+    id: "bluesky",
+    label: "Bluesky",
+    icon: AtSign,
+    color: "text-sky-300",
+    bg: "bg-sky-300/10 border-sky-300/30",
+  },
+  {
+    id: "mastodon",
+    label: "Mastodon",
+    icon: Globe,
+    color: "text-violet-300",
+    bg: "bg-violet-300/10 border-violet-300/30",
+  },
   {
     id: "twitter",
     label: "X / Twitter",
@@ -74,7 +93,13 @@ const PLATFORMS = [
   },
 ] as const;
 
-type Platform = "twitter" | "instagram" | "linkedin" | "facebook" | "tiktok";
+type Platform = ComposerPlatform;
+
+const CHAR_LIMITS = [
+  { id: "twitter", label: "X", max: 280 },
+  { id: "bluesky", label: "Bluesky", max: 300 },
+  { id: "mastodon", label: "Mastodon", max: 500 },
+] as const;
 
 const STATUS_CONFIG = {
   draft: {
@@ -112,8 +137,7 @@ const STATUS_CONFIG = {
 export default function Social() {
   // State
   const [selectedPlatforms, setSelectedPlatforms] = useState<Platform[]>([
-    "twitter",
-    "linkedin",
+    "bluesky",
   ]);
   const [postContent, setPostContent] = useState("");
   const [aiTopic, setAiTopic] = useState("");
@@ -172,7 +196,9 @@ export default function Social() {
       const attempted = (res?.results ?? []).filter(r => !r.skipped);
       const failed = attempted.filter(r => !r.ok);
       if (attempted.length === 0) {
-        toast.success("Post published — automation event fired.");
+        toast.info(
+          "Marked as published. Nothing was posted to a social account; your automation event fired."
+        );
       } else if (failed.length === 0) {
         toast.success(
           `Published to ${attempted.map(r => r.platform).join(", ")}.`
@@ -193,15 +219,6 @@ export default function Social() {
       refetchPosts();
       toast.success("Post deleted");
     },
-  });
-
-  const awardShare = trpc.referral.awardSocialShare.useMutation({
-    onSuccess: data => {
-      toast.success(
-        `+${data.creditsAwarded} credits earned and credited to your wallet!`
-      );
-    },
-    onError: e => toast.error(e.message),
   });
 
   const togglePlatform = (p: Platform) => {
@@ -227,11 +244,6 @@ export default function Social() {
       campaignTag: campaignTag || undefined,
       aiGenerated: Object.keys(aiPosts).length > 0,
     });
-  };
-
-  const handlePublishAndEarn = async (postId: number, platform: Platform) => {
-    await publishPost.mutateAsync({ postId });
-    awardShare.mutate({ platform, postId });
   };
 
   return (
@@ -340,10 +352,18 @@ export default function Social() {
                       >
                         <p.icon className="h-3.5 w-3.5" />
                         {p.label}
+                        {!NATIVE_PUBLISH_PLATFORMS.includes(p.id) && (
+                          <span className="opacity-60">· copy only</span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Posts directly to connected Bluesky and Mastodon accounts. For
+                  other platforms it writes the copy and fires your automation,
+                  but does not post.
+                </p>
               </div>
 
               {/* AI Generation Controls */}
@@ -466,12 +486,15 @@ export default function Social() {
                 />
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>{postContent.length} chars</span>
-                  {selectedPlatforms.includes("twitter") &&
-                    postContent.length > 280 && (
-                      <span className="text-amber-400">
-                        Twitter limit: 280 chars
-                      </span>
-                    )}
+                  {CHAR_LIMITS.filter(
+                    l =>
+                      selectedPlatforms.includes(l.id) &&
+                      postContent.length > l.max
+                  ).map(l => (
+                    <span key={l.id} className="text-amber-400">
+                      {l.label} limit: {l.max} chars
+                    </span>
+                  ))}
                 </div>
               </div>
 
@@ -686,14 +709,13 @@ export default function Social() {
                                           className="h-6 text-[10px] px-2 text-emerald-400 border-emerald-400/30 hover:bg-emerald-400/10"
                                           disabled={publishPost.isPending}
                                           onClick={() =>
-                                            handlePublishAndEarn(
-                                              post.id,
-                                              platforms[0] as Platform
-                                            )
+                                            publishPost.mutate({
+                                              postId: post.id,
+                                            })
                                           }
                                         >
                                           <Send className="h-2.5 w-2.5 mr-1" />{" "}
-                                          Publish & Earn
+                                          Publish
                                         </Button>
                                       ) : null}
                                       <Button

@@ -9,7 +9,6 @@ import {
   Users,
   Share2,
   Target,
-  UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import type {
@@ -17,46 +16,6 @@ import type {
   NotificationDisplayType,
   NotificationType,
 } from "./Notifications.types";
-
-// ── Supported trigger events ──────────────────────────────────────────────────
-export const TRIGGER_EVENTS = [
-  {
-    event: "order.created",
-    label: "Order Created",
-    icon: ShoppingCart,
-    color: "text-cyan-400",
-  },
-  {
-    event: "order.status_changed",
-    label: "Order Status Changed",
-    icon: ShoppingCart,
-    color: "text-blue-400",
-  },
-  {
-    event: "payment.received",
-    label: "Payment Received",
-    icon: CreditCard,
-    color: "text-emerald-400",
-  },
-  {
-    event: "lead.submitted",
-    label: "Lead Submitted",
-    icon: Target,
-    color: "text-orange-400",
-  },
-  {
-    event: "team.invite_accepted",
-    label: "Team Invite Accepted",
-    icon: UserPlus,
-    color: "text-indigo-400",
-  },
-  {
-    event: "social.post_published",
-    label: "Social Post Published",
-    icon: Share2,
-    color: "text-pink-400",
-  },
-];
 
 export const NOTIFICATION_TYPE_OPTIONS: NotificationType[] = [
   "info",

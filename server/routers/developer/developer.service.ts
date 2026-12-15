@@ -100,12 +100,6 @@ export async function webhookStats(tenantId: number) {
   return developerRepo.getWebhookStats(tenantId);
 }
 
-/** Mark a failed webhook event as pending so it is retried on next processing run. */
-export async function retryWebhook(tenantId: number, id: number) {
-  await developerRepo.retryWebhookEvent(id, tenantId);
-  return { success: true };
-}
-
 /** Quick health check of all platform services from the server side. */
 export async function health(tenantId: number) {
   const tenant = await developerRepo.getTenantById(tenantId);
@@ -311,11 +305,6 @@ export function endpointReference() {
             name: "developer.webhookStats",
             type: "query",
             description: "Webhook event counts by status",
-          },
-          {
-            name: "developer.retryWebhook",
-            type: "mutation",
-            description: "Re-queue a failed webhook event",
           },
           {
             name: "developer.health",
@@ -868,9 +857,9 @@ await trpc.customers.update.mutate({
     },
     {
       id: "webhook-stats",
-      title: "Webhook Stats & Retry",
+      title: "Webhook Stats",
       language: "typescript",
-      description: "Fetch webhook event statistics and retry failed events",
+      description: "Fetch webhook event statistics and failed events",
       code: `// Get aggregated webhook stats
 const stats = await trpc.developer.webhookStats.query();
 console.log("Total events:", stats.total);
@@ -884,10 +873,8 @@ const failedEvents = await trpc.developer.webhookLogs.query({
   source: "stripe",
 });
 
-// Retry a specific failed event
 for (const evt of failedEvents) {
-  await trpc.developer.retryWebhook.mutate({ id: evt.id });
-  console.log("Queued for retry:", evt.eventType);
+  console.log("Failed:", evt.eventType, evt.error);
 }`,
     },
   ];

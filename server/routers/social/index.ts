@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { protectedProcedure, router } from "../../_core/trpc";
 import * as service from "./social.service";
+import { COMPOSER_PLATFORMS } from "../../../shared/socialPlatforms";
 
 export const socialRouter = router({
   // ── AI Compose ──────────────────────────────────────────────────────────────
@@ -8,11 +9,7 @@ export const socialRouter = router({
     .input(
       z.object({
         topic: z.string().min(1).max(500),
-        platforms: z
-          .array(
-            z.enum(["twitter", "instagram", "linkedin", "facebook", "tiktok"])
-          )
-          .min(1),
+        platforms: z.array(z.enum(COMPOSER_PLATFORMS)).min(1),
         tone: z
           .enum([
             "professional",
@@ -37,11 +34,7 @@ export const socialRouter = router({
     .input(
       z.object({
         content: z.string().min(1).max(5000),
-        platforms: z
-          .array(
-            z.enum(["twitter", "instagram", "linkedin", "facebook", "tiktok"])
-          )
-          .min(1),
+        platforms: z.array(z.enum(COMPOSER_PLATFORMS)).min(1),
         scheduledAt: z.string().datetime().optional(),
         campaignTag: z.string().max(100).optional(),
         utmCampaign: z.string().max(100).optional(),

@@ -2,13 +2,8 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
-import { TRIGGER_EVENTS } from "./Notifications.constants";
 import { getDateGroup } from "./Notifications.utils";
-import type {
-  DateGroup,
-  NotificationType,
-  TriggerConfigState,
-} from "./Notifications.types";
+import type { DateGroup, NotificationType } from "./Notifications.types";
 
 // ── NotificationList data + mutations ─────────────────────────────────────────
 export function useNotificationList() {
@@ -119,100 +114,5 @@ export function useAdminBroadcast() {
     sendToUser,
     broadcast,
     tenantId,
-  };
-}
-
-// ── TriggerConfig data + state + mutations ────────────────────────────────────
-export function useTriggerConfig() {
-  const { user } = useAuth();
-  const tenantId = user?.tenantId;
-  const utils = trpc.useUtils();
-
-  const triggersQuery = trpc.notifications.listTriggers.useQuery(
-    { tenantId: tenantId! },
-    { enabled: !!tenantId }
-  );
-  const { data: triggers = [], isLoading, error, refetch } = triggersQuery;
-
-  const upsert = trpc.notifications.upsertTrigger.useMutation({
-    onSuccess: () => {
-      toast.success("Trigger configuration saved.");
-      utils.notifications.listTriggers.invalidate();
-    },
-    onError: e => toast.error(e.message),
-  });
-
-  const deleteTrigger = trpc.notifications.deleteTrigger.useMutation({
-    onError: error => toast.error(error.message),
-    onSuccess: () => utils.notifications.listTriggers.invalidate(),
-  });
-
-  // Local state for each event's config
-  const [configs, setConfigs] = useState<Record<string, TriggerConfigState>>(
-    () => {
-      const defaults: Record<string, TriggerConfigState> = {};
-      TRIGGER_EVENTS.forEach(e => {
-        defaults[e.event] = {
-          inAppEnabled: true,
-          n8nEnabled: false,
-          n8nWebhookUrl: "",
-          zapierEnabled: false,
-          mailchimpEnabled: false,
-          slackEnabled: false,
-          slackWebhookUrl: "",
-          emailEnabled: false,
-          emailRecipients: "",
-        };
-      });
-      return defaults;
-    }
-  );
-
-  // Sync from DB when triggers load
-  const [synced, setSynced] = useState(false);
-  if (!synced && triggers.length > 0) {
-    const updated = { ...configs };
-    triggers.forEach(t => {
-      updated[t.event] = {
-        inAppEnabled: t.inAppEnabled ?? true,
-        n8nEnabled: t.n8nEnabled,
-        n8nWebhookUrl: t.n8nWebhookUrl ?? "",
-        zapierEnabled: t.zapierEnabled,
-        mailchimpEnabled: t.mailchimpEnabled,
-        slackEnabled: t.slackEnabled,
-        slackWebhookUrl: t.slackWebhookUrl ?? "",
-        emailEnabled: t.emailEnabled,
-        emailRecipients: t.emailRecipients ?? "",
-      };
-    });
-    setConfigs(updated);
-    setSynced(true);
-  }
-
-  const handleSave = (event: string) => {
-    if (!tenantId) {
-      toast.error("No active tenant.");
-      return;
-    }
-    if (isLoading || error) {
-      toast.error(
-        "Load the saved trigger configuration before making changes."
-      );
-      return;
-    }
-    upsert.mutate({ tenantId, event, ...configs[event] });
-  };
-
-  return {
-    tenantId,
-    triggers,
-    isLoading,
-    error,
-    refetch,
-    upsert,
-    deleteTrigger,
-    configs,
-    setConfigs,
-    handleSave,
   };
 }
