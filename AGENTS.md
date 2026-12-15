@@ -1,0 +1,128 @@
+# Agent handoff: UnifyOne
+
+Written 2026-12-14 (Pacific). Facts below were checked that day unless marked
+otherwise. Recheck anything that may have changed.
+
+## Start here
+
+1. Read `CLAUDE.md`. It routes to the detail docs; load only what the task needs.
+2. Run `git fetch` first. Other agents push to this repo. Rebase on conflicts,
+   never force-push.
+3. Priority order is Foundation, then Revenue, then Systems, then Scale. Say so
+   if a task is scale work ahead of revenue.
+
+## Rules
+
+- This repo is public. No personal emails, billing or revenue figures, secrets,
+  or exploit details.
+- Ask the owner before changing: schema or production data, production env vars,
+  Stripe live objects, DNS, hosting settings, legal or privacy wording.
+- Gate: `pnpm check && pnpm lint && pnpm test && pnpm build`, plus
+  `pnpm seo:gates` for public pages. Lint baseline: 0 errors, 15 warnings.
+- `main` expects a `test` status check that is not running, so run the gate
+  yourself before pushing.
+- A push to `main` deploys to Netlify (project `unify0ne`). `[skip netlify]` on
+  the **last** commit of a push skips the whole deploy. Use it for docs only.
+- Neon and Supabase are both used on purpose. Keep the Supabase code.
+- Tax season is January to April 15: avoid risky changes to public routes,
+  redirects, headers and the sitemap.
+- Resource pages carry a Chime "Sponsored mention"
+  (`client/src/content/geo/chimePlacement.ts`). Keep its copy and placement.
+
+## What shipped on 2026-12-14
+
+Live at commit `5fd0827`.
+
+- Quarterly tax estimator rebuilt for drivers
+  (`/tools/quarterly-tax-estimator`, math in `shared/quarterlyEstimate.ts`).
+- Google Analytics loads after analytics consent, on the production host only.
+- Completed estimates are counted in Netlify Blobs (tool and day, no amounts).
+- API function is bundled with esbuild to shorten cold starts.
+- Removed or hid features that looked finished but did nothing (social publish
+  labels, credit redemption, notification triggers, webhook retry), and scoped
+  notification trigger deletion to the tenant.
+
+Checked on the live site: all 221 sitemap URLs returned 200; a test estimate gave
+the hand-worked result; save, reload and delete worked; the counter returned
+`recorded: true`; GA4 accepted events.
+
+## Open work, in order
+
+### Foundation
+
+**1. The live site cannot send email.** `/api/health` reports Resend
+`unconfigured`, meaning `RESEND_API_KEY` is missing in production.
+`1commerce.online`, the sender used in code, is not a domain in the connected
+Resend account. So verification, password reset, lead, drip and invite emails do
+not send, and new sign-ups are marked verified automatically.
+
+Needs the owner. Order matters:
+
+1. Verify `1commerce.online` in Resend (DNS records).
+2. Before adding the key, deal with the drip backlog: the hourly job
+   (`server/_core/dripScheduler.ts`) sends every overdue drip to every
+   subscribed address, so old subscribers would get several emails at once.
+3. Add `RESEND_API_KEY` in Netlify. This also turns on the sign-in block for
+   accounts marked unverified (`server/_core/customAuth.ts`), so confirm
+   delivery works right away.
+
+**2. Some tracking does not wait for consent.** Google Tag Manager and
+Searchable Analytics load from `client/index.html` for every visitor. The Meta
+Pixel (`client/src/lib/metaPixelInit.ts`, when `VITE_META_PIXEL_ID` is set) and
+the server relay (`usePixelPageView`) do not check consent either. Compare with
+the Privacy Policy and the cookie banner, then gate them or correct the wording.
+The GTM container `GTM-K2CL4G7H` had no tags when checked; removing it is an
+option.
+
+**3. Recheck errors and speed after 2026-12-18.** In the week before the deploy
+the `server` function had many 499s (mostly map tiles under
+`/api/tomtom-traffic-tile/` giving up at about 8 seconds, also `auth.me`) and
+404s (mostly `/api/events`). After the deploy one tile loaded in under 1 second
+and the slowest of a small sample of API requests was about 1.5 seconds. That is
+too few to call it fixed.
+
+**4. Dependencies.** `pnpm audit --prod` on 2026-12-14: 7 critical, 96 high.
+`astro` comes from `apps/unifyone` and `next` from `apps/marketing`;
+`netlify.toml` does not mention either app. Confirm they are not deployed
+elsewhere, then upgrade or remove them. Then upgrade the rest, mainly what comes
+through `@modelcontextprotocol/sdk`. One change per pull request, full gate each.
+
+**5. Terms of Service still describes credit redemption**, which no longer
+exists. Needs the owner's approval for the wording. Before anyone builds
+redemption again, make share rewards verifiable.
+
+**6. Shared rate limiting is off.** `/api/health` reports Redis `unconfigured`,
+so limits are per function instance. Needs Upstash credentials from the owner.
+
+### Revenue
+
+**7. Judge the estimator on 2027-01-31.** Bar: 50 completed estimates. Below it,
+stop rebuilding tools. The owner is posting it to drivers. The count is at
+`toolUsage.counts` (admin sign-in). Subtract 2 test runs made on 2026-12-15 UTC.
+
+**8. New tax year.** In January follow
+`context/workflows/tax-year-update/CONTEXT.md`.
+
+### Systems
+
+**9. Social accounts** can only be connected by the platform admin, so other
+tenants cannot publish.
+
+**10. Stale branches and PRs.** Ask the owner before closing or deleting:
+PR #470 (older handoff; its pageview figure is unsupported, and this file
+replaces it), Dependabot PRs #457 and #459, `backup/codex-2026-10-31`,
+`feat/chime-emergency-fund-placement` (no shared history with `main`).
+
+## Not checked
+
+- Behavior of the other tools. Their pages load; only the set-aside and
+  self-employment tax calculators were also exercised.
+- Sign-up, checkout and Stripe webhooks end to end.
+- Search Console data (the Ahrefs plan in this session refused it).
+- The tax math has not been reviewed by a tax professional.
+- Whether production database tables match `drizzle/schema.ts`.
+
+## When you finish
+
+Update this file: remove what is done, date what you add, and keep claims to what
+you checked.

@@ -5,6 +5,7 @@ React 19, TypeScript, Vite, Tailwind 4, Express, tRPC 11, Drizzle, Netlify,
 Node 22+, pnpm 10.
 
 This file only routes. Load what the task needs and nothing else.
+Current state and open work: `AGENTS.md`.
 
 ## Rules that always apply
 
