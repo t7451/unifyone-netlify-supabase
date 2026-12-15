@@ -30,7 +30,15 @@
 
 ## 4. Findings, in priority order
 
+### P0 — CI is not running (no gate on `main`)
+
+- GitHub Actions jobs are refused before they start (account-level lock; the reason is shown in each run's annotation). Confirmed 2026-12-14.
+- The newest successful `ci` run is from 2026-06-04, so `pnpm check`, `lint` and `test` have not gated `main` since.
+- Owner action: clear the lock in GitHub billing settings, then re-run the checks on `main`. Until then, run the gates locally before every merge.
+
 ### P0 — Production config gaps (affects client accounts)
+
+- **Order matters for email.** Verify the `1commerce.online` sending domain in Resend **before** setting `RESEND_API_KEY`. All mail is sent from `hello@1commerce.online`, and once a key exists sign-in requires a verified email (`server/_core/customAuth.ts`), so a key without a verified domain can lock new signups out.
 
 - `RESEND_API_KEY` is not set in the live function env (health probe reads it directly). Consequences: signups are auto-marked verified with no email (`server/_core/index.ts:74-78`), team invites silently skip email (`server/routers/team/team.service.ts:~118`), password reset / verification / blueprint emails / deploy notifier can't send.
 - `UPSTASH_REDIS_REST_URL/TOKEN` unset → rate limiting not distributed. (Startup hard-fail lives in the Express entry `server/_core/index.ts:127`, not the Netlify function, so prod boots anyway.)
@@ -46,13 +54,13 @@
 - Automation trigger selector advertises 15 events; only a subset has producers (`order.created`, `payment.succeeded`, `social.post.published`, lead events seen). **Not re-counted** against all 15.
 - Clipper engine default `"stub"` (path moved; `server/routers/clippers.ts` no longer exists — find it) and `server/lib/clipperWorker.ts:45`.
 - n8n receiver stub text no longer matched by grep — probably fixed; verify.
-- `registerBillingFetchRoutes` — `nonTrpcRoutes.ts:128` still guards on it; **could not confirm** whether `billing.ts` now exports a real handler. Check before touching billing.
+- ~~`registerBillingFetchRoutes` stub~~ **Resolved:** a real handler exists in `server/creditBilling/routes.ts`, re-exported by `server/billing.ts`.
 
 ### P2 — Documentation / structure
 
 - `CLAUDE.md` is 171 lines (ICM router limit: ≤80) and describes the wrong product.
 - 1,876 lines across `TODO.md` (205), `todo.md` (793), `TODO_COMPREHENSIVE.md` (605), `POST_LAUNCH_ROADMAP.md` (102) + `PLAN.md`, many items proven stale by the audit (§5 of `AUDIT_FINDINGS_2026-05-07.md`).
-- `package.json` `db:push` = `drizzle-kit generate:pg && drizzle-kit up:pg` (legacy commands) vs `CLAUDE.md` saying `generate && migrate`. One is wrong — determine which, using the installed drizzle-kit version.
+- `package.json` `db:push` = `drizzle-kit generate:pg && drizzle-kit up:pg`. With the installed drizzle-kit 0.18, `up:pg` upgrades migration snapshots and does **not** apply migrations, and there is no `migrate` command (`CLAUDE.md` is wrong too). Decide how migrations reach the database before changing the script.
 
 ### P3 — Not yet assessed
 
@@ -64,7 +72,8 @@
 
 ## 5. Recommended work order
 
-1. **Accounts work end to end.** _(Keith supplies keys; Claude does not set Netlify env without approval.)_ Resend key + domain verification; Upstash; confirm `seed:plans`. Then run an end-to-end checklist on production or a Netlify deploy preview: signup → verify email → reset password → invite teammate → Stripe checkout (test mode) → webhook → subscription state. Use `OPS_CHECKLIST.md` §3–6 as the base; `pnpm smoke:public` and `pnpm health:probe` exist.
+0. **Restore CI** (owner action, see P0).
+1. **Accounts work end to end.** _(Keith supplies keys; Claude does not set Netlify env without approval.)_ Resend domain verification **first**, then the key; Upstash; confirm `seed:plans`. Then run an end-to-end checklist on production or a Netlify deploy preview: signup → verify email → reset password → invite teammate → Stripe checkout (test mode) → webhook → subscription state. Use `OPS_CHECKLIST.md` §3–6 as the base; `pnpm smoke:public` and `pnpm health:probe` exist.
 2. **Stop shipping stubs.** For each P1 item: wire it or hide it behind a flag/remove from nav. Default to hide (fast, honest). Add a test per change. Remove advertised-but-dead options from the Developer Hub / automation selector.
 3. **Foundation docs (ICM).** Rebuild root `CLAUDE.md` as a ≤80-line router; move detail into `context/references/*.md` (≤200 lines each) and `context/workflows/<name>/CONTEXT.md` (Input→Process→Output→Completion) with load/exclusion tables. Collapse the four TODO files into one dated backlog; mark stale items. Fix `db:push` vs docs. Record the true product description (§2).
 4. **Database audit** (read-only first): table/usage inventory, tenant-scoping check, index review, migration reconciliation. Produce a report before any schema change.
@@ -75,7 +84,7 @@
 - **pnpm only.** Gate before any commit: `pnpm check && pnpm lint && pnpm test`. Pre-commit runs lint-staged (max 20 warnings; currently 15).
 - Every tenant-data query filters by `tenantId` from the JWT, never client input. Webhooks must verify signatures.
 - Drizzle `schema.ts` is source of truth; no schema/prod-DB changes without Keith's explicit OK.
-- **Do not touch** production env vars, Stripe live objects, Netlify/Cloudflare/Supabase/Neon settings, or DNS without explicit approval. Cloudflare account to use if ever needed: the **skdev@1commercesolutions.com** account, never the `Mark.rotar1000@gmail.com` one.
+- **Do not touch** production env vars, Stripe live objects, Netlify/Cloudflare/Supabase/Neon settings, or DNS without explicit approval. If Cloudflare is ever needed, confirm which account to use with Keith first.
 - Don't sweep Supabase code/env vars (`SUPABASE_REMOVAL.md` is superseded). Don't merge Neon/Supabase, rewrite Express, or consolidate the Astro/Next/Vite apps as side effects of other work — each is its own decision.
 - Don't skip/quarantine tests to get green. Commit trailers and PR footer per the session attribution rules.
 - Tax season (Jan–Apr 15): avoid risky deploys to public routes, redirects, headers/CSP or sitemap. Run `pnpm seo:gates` before merging anything touching public pages.
