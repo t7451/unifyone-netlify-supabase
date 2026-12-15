@@ -71,7 +71,7 @@ for (const filename of REQUIRED_TOOLS) {
     /import TaxPlanningCalculator from "@\/components\/TaxPlanningCalculator"/.test(
       src
     ) &&
-    /<TaxPlanningCalculator tool="(?:tax-set-aside|quarterly-tax-estimator|se-tax-calculator)"/.test(
+    /<TaxPlanningCalculator tool="(?:tax-set-aside|se-tax-calculator)"/.test(
       src
     )
   ) {
@@ -79,6 +79,13 @@ for (const filename of REQUIRED_TOOLS) {
       resolve(TOOLS_DIR, "../../components/TaxPlanningCalculator.tsx"),
       "utf-8"
     );
+    src += readFileSync(
+      resolve(TOOLS_DIR, "../../content/taxTools.ts"),
+      "utf-8"
+    );
+  }
+  // The estimator renders its own page but keeps its FAQs with the other tax copy.
+  if (/QUARTERLY_FAQS as FAQS,[\s\S]*?from "@\/content\/taxTools"/.test(src)) {
     src += readFileSync(
       resolve(TOOLS_DIR, "../../content/taxTools.ts"),
       "utf-8"
@@ -140,7 +147,7 @@ for (const filename of REQUIRED_TOOLS) {
       check(
         src,
         "FAQS array non-empty",
-        /const (?:TAX_TOOL_)?FAQS(?:\s*:\s*Array[^=]*)?\s*=\s*\[[\s\S]{30,}/,
+        /const (?:TAX_TOOL_|QUARTERLY_)?FAQS(?:\s*:\s*Array[^=]*)?\s*=\s*\[[\s\S]{30,}/,
         "FAQS constant array must contain at least one entry"
       ) && ok;
   }

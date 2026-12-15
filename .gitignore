@@ -118,3 +118,6 @@ package-lock.json
 
 # Claude Code agent worktrees (ephemeral)
 .claude/worktrees/
+
+# Built by `pnpm build:api`
+netlify/functions/_generated/

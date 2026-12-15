@@ -262,14 +262,12 @@ function TenantGuard({ children }: { children: ReactNode }) {
 // Session resolution must not recreate inline route components and erase forms.
 function AppBackgroundEffects() {
   useTracking();
-  // Connect to the SSE stream. Only establishes when the user is in an
-  // authenticated session (EventSource uses cookies). Gives up after 5
-  // consecutive failures (Netlify serverless — falls back to polling).
-  useServerEvents();
+  const { user } = useAuth();
+  // Live updates for signed-in users only; anonymous visitors have none.
+  useServerEvents(Boolean(user));
 
   // Subscribe to Supabase Realtime for credit balance / usage — supplements
   // the SSE credit_balance event for environments where SSE isn't available.
-  const { user } = useAuth();
   useCreditBalanceRealtime(user?.openId);
   useCreditUsageRealtime(user?.openId);
 

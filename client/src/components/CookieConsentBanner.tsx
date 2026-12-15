@@ -53,7 +53,7 @@ export function CookieConsentBanner() {
       role="region"
       aria-live="polite"
       aria-label="Cookie consent"
-      className="fixed inset-x-0 bottom-0 z-[100] border-t border-white/10 bg-neutral-950/95 px-4 py-4 backdrop-blur supports-[backdrop-filter]:bg-neutral-950/80"
+      className="print:hidden fixed inset-x-0 bottom-0 z-[100] border-t border-white/10 bg-neutral-950/95 px-4 py-4 backdrop-blur supports-[backdrop-filter]:bg-neutral-950/80"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">

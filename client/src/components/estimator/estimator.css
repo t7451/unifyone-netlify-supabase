@@ -1,0 +1,28 @@
+/* Print or "save as PDF": keep the estimate, drop the site around it. */
+@media print {
+  .marketing-header,
+  .marketing-footer,
+  .marketing-skip,
+  .reading-context,
+  .estimator-noprint {
+    display: none !important;
+  }
+  body:has(.estimator),
+  body:has(.estimator) .marketing-site,
+  body:has(.estimator) .marketing-page {
+    background: #fff !important;
+  }
+  body:has(.estimator) .marketing-page .estimator,
+  body:has(.estimator) .marketing-page .estimator * {
+    color: #000 !important;
+    -webkit-text-fill-color: #000 !important;
+    opacity: 1 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .estimator section {
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

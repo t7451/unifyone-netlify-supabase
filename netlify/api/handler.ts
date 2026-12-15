@@ -1,5 +1,10 @@
 /**
- * Netlify Functions — UnifyOne API server
+ * Netlify Functions — UnifyOne API server (source)
+ *
+ * This file is NOT deployed directly. scripts/bundle-api.mjs compiles it into
+ * netlify/functions/_generated/api.mjs, which netlify/functions/server.mjs
+ * re-exports. Shipping one bundled file instead of thousands of node_modules
+ * files is what keeps cold starts short.
  *
  * Uses tRPC fetchRequestHandler (no Express adapter, no serverless-http,
  * no path-to-regexp dependency) to eliminate the "pathRegexp is not a
@@ -16,7 +21,10 @@
  */
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import "../../server/_core/sentry";
-import { handleTomtomTile, isTomtomTilePath } from "./_lib/tomtomTile.js";
+import {
+  handleTomtomTile,
+  isTomtomTilePath,
+} from "../functions/_lib/tomtomTile.js";
 
 // ── Cold-start env sanity check (non-fatal — logs loudly, never crashes) ───
 const REQUIRED_VARS = [

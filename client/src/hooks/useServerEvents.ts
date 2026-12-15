@@ -8,33 +8,33 @@
  * `credit_balance` events invalidate the credit-balance query so
  * BillingSuccess knows immediately when credits landed.
  *
- * Falls back gracefully in Netlify/serverless environments where the
- * connection attempt fails (EventSource will fire onerror, the hook
- * disables itself and the normal refetchInterval polling takes over).
+ * Only signed-in users connect. Netlify Functions cannot hold a stream open, so
+ * if the very first attempt fails the hook gives up and normal query polling
+ * takes over. Anonymous visitors never open the stream at all.
  *
  * Usage:
  *   // Mount once at app root (inside AuthProvider / QueryClientProvider)
- *   useServerEvents();
+ *   useServerEvents(Boolean(user));
  */
 import { useEffect, useRef } from "react";
 import { trpc } from "@/lib/trpc";
+import { shouldReconnect } from "@/lib/sseRetry";
 
 const RECONNECT_BASE_MS = 2_000;
 const RECONNECT_MAX_MS = 30_000;
 const RECONNECT_JITTER_MS = 1_000;
-// After this many consecutive failures we stop trying — the server is likely
-// serverless (Netlify) and long-lived connections aren't supported.
-const MAX_FAILURES = 5;
-
-export function useServerEvents() {
+export function useServerEvents(enabled: boolean) {
   const utils = trpc.useUtils();
   const failureCount = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const esRef = useRef<EventSource | null>(null);
   const stopped = useRef(false);
+  const everConnected = useRef(false);
 
   useEffect(() => {
+    if (!enabled) return;
     stopped.current = false;
+    failureCount.current = 0;
 
     function connect() {
       if (stopped.current) return;
@@ -43,6 +43,7 @@ export function useServerEvents() {
       esRef.current = es;
 
       es.addEventListener("connected", () => {
+        everConnected.current = true;
         failureCount.current = 0;
       });
 
@@ -76,7 +77,12 @@ export function useServerEvents() {
         es.close();
         esRef.current = null;
         failureCount.current += 1;
-        if (failureCount.current >= MAX_FAILURES || stopped.current) return;
+        if (
+          stopped.current ||
+          !shouldReconnect(failureCount.current, everConnected.current)
+        ) {
+          return;
+        }
         const delay = Math.min(
           RECONNECT_BASE_MS * 2 ** (failureCount.current - 1) +
             Math.random() * RECONNECT_JITTER_MS,
@@ -97,5 +103,5 @@ export function useServerEvents() {
       esRef.current?.close();
       esRef.current = null;
     };
-  }, [utils]);
+  }, [utils, enabled]);
 }

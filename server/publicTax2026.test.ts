@@ -6,7 +6,11 @@ import {
   type TaxPlan2026Input,
 } from "../shared/publicTax2026";
 import { resellerPrice, weeklyCashflow } from "../shared/publicToolMath";
-import { TAX_TOOLS, TAX_TOOL_FAQS } from "../client/src/content/taxTools";
+import {
+  TAX_TOOLS,
+  TAX_TOOL_FAQS,
+  QUARTERLY_FAQS,
+} from "../client/src/content/taxTools";
 import { ROUTE_SEO } from "../client/src/content/routeSeo";
 const base: TaxPlan2026Input = {
   profit: 50000,
@@ -28,7 +32,9 @@ describe("2026 public tax planning", () => {
       const routes = ROUTE_SEO.filter(route => route.path === `/tools/${slug}`);
       expect(routes).toHaveLength(1);
       expect(routes[0].description).toBe(meta.description);
-      for (const faq of TAX_TOOL_FAQS) expect(routes[0].body).toContain(faq.a);
+      const faqs =
+        slug === "quarterly-tax-estimator" ? QUARTERLY_FAQS : TAX_TOOL_FAQS;
+      for (const faq of faqs) expect(routes[0].body).toContain(faq.a);
     }
   });
   it("matches IRS rate-schedule boundary tax amounts for both statuses", () => {

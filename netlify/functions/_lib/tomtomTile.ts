@@ -1,7 +1,7 @@
 /**
  * TomTom Traffic raster tile proxy, shared by two entry points:
  *  - netlify/functions/tomtom-traffic-tile.mts (dedicated function)
- *  - netlify/functions/server.ts (the /api/* catch-all)
+ *  - netlify/api/handler.ts (the /api/* catch-all)
  *
  * The catch-all is wired in because Netlify was routing
  * /api/tomtom-traffic-tile/* to the server function, where tRPC answered

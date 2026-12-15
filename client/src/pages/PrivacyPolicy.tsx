@@ -12,7 +12,7 @@ export default function PrivacyPolicy() {
     >
       <PageHead
         title="Privacy Policy | UnifyOne"
-        description="UnifyOne Privacy Policy — how 1Commerce LLC collects, uses, and protects your data in compliance with CCPA and GDPR. Last updated March 2026."
+        description="UnifyOne Privacy Policy — how 1Commerce LLC collects, uses, and protects your data in compliance with CCPA and GDPR. Last updated December 2026."
         canonical={PP_CANONICAL}
         jsonLd={buildWebPageJsonLd({
           canonical: PP_CANONICAL,
@@ -28,7 +28,7 @@ export default function PrivacyPolicy() {
             Privacy Policy
           </h1>
           <p className="text-muted-foreground text-sm">
-            UnifyOne · 1Commerce LLC · Last updated: March 2026
+            UnifyOne · 1Commerce LLC · Last updated: December 2026
           </p>
         </div>
 
@@ -183,24 +183,39 @@ export default function PrivacyPolicy() {
               in your browser settings, though this may affect platform
               functionality.
             </p>
+            <p className="mt-3">
+              If you accept analytics, we use Google Analytics to measure visits
+              and tool use. We also keep a count of completed tax estimates that
+              holds no amounts and nothing that identifies you.
+            </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold mb-3">Advertising and Affiliate Links</h2>
+            <h2 className="text-xl font-semibold mb-3">
+              Advertising and Affiliate Links
+            </h2>
             <p>
-              Some links on our public guides are affiliate links. UnifyOne may earn a
-              commission for qualifying purchases or signups. The linked company's
-              own privacy policy applies to its site.
+              Some links on our public guides are affiliate links. UnifyOne may
+              earn a commission for qualifying purchases or signups. The linked
+              company's own privacy policy applies to its site.
             </p>
             <p className="mt-3">
-              Google display ads are not currently running on UnifyOne. If enabled on public
-              pages, Google and other vendors may use cookies, web beacons, IP addresses,
-              or other identifiers to serve and measure ads. Advertising cookies can help
-              select ads based on visits here or to other websites. See{" "}
-              <a className="underline" href="https://policies.google.com/technologies/partner-sites">
+              Google display ads are not currently running on UnifyOne. If
+              enabled on public pages, Google and other vendors may use cookies,
+              web beacons, IP addresses, or other identifiers to serve and
+              measure ads. Advertising cookies can help select ads based on
+              visits here or to other websites. See{" "}
+              <a
+                className="underline"
+                href="https://policies.google.com/technologies/partner-sites"
+              >
                 how Google uses data on partner sites
-              </a>{" "}and manage personalized ads in{" "}
-              <a className="underline" href="https://myadcenter.google.com/">Google My Ad Center</a>.
+              </a>{" "}
+              and manage personalized ads in{" "}
+              <a className="underline" href="https://myadcenter.google.com/">
+                Google My Ad Center
+              </a>
+              .
             </p>
           </section>
 

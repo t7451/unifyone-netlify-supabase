@@ -59,6 +59,7 @@ import { voiceRouter } from "./routers/voice";
 import { connectedAccountsRouter } from "./routers/connectedAccounts";
 import { trackingRouter } from "./routers/tracking";
 import { surveysRouter } from "./routers/surveys";
+import { toolUsageRouter } from "./routers/toolUsage";
 
 import { financialConnectionsRouter } from "./routers/financialConnections";
 import { workRecordsRouter } from "./routers/workRecords";
@@ -73,6 +74,7 @@ export const appRouter = router({
   workExpenses: workExpensesRouter,
   workHistory: workHistoryRouter,
   system: systemRouter,
+  toolUsage: toolUsageRouter,
 
   auth: router({
     me: publicProcedure.query(async opts => {
