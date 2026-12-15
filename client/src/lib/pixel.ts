@@ -5,6 +5,8 @@
  * Works in tandem with server-side CAPI for deduplication.
  */
 
+import { hasAnalyticsConsent } from "./consent";
+
 declare global {
   interface Window {
     fbq?: (...args: unknown[]) => void;
@@ -32,6 +34,8 @@ export function trackPixelEvent(
   params?: Record<string, unknown>
 ): void {
   if (typeof window === "undefined" || !window.fbq) return;
+  // The SDK cannot be unloaded, so stop sending once consent is withdrawn.
+  if (!hasAnalyticsConsent()) return;
   if (params) {
     window.fbq("track", eventName, params);
   } else {
@@ -59,7 +63,7 @@ export function trackPurchase(value: number, currency: string): void {
 export const pixel = {
   pageView(): string {
     const eventId = crypto.randomUUID();
-    if (typeof window !== "undefined" && window.fbq) {
+    if (typeof window !== "undefined" && window.fbq && hasAnalyticsConsent()) {
       window.fbq("track", "PageView", {}, { eventID: eventId });
     }
     return eventId;
@@ -67,7 +71,7 @@ export const pixel = {
 
   lead(params?: Record<string, unknown>): string {
     const eventId = crypto.randomUUID();
-    if (typeof window !== "undefined" && window.fbq) {
+    if (typeof window !== "undefined" && window.fbq && hasAnalyticsConsent()) {
       window.fbq("track", "Lead", params ?? {}, { eventID: eventId });
     }
     return eventId;
@@ -75,7 +79,7 @@ export const pixel = {
 
   purchase(value: number, currency: string): string {
     const eventId = crypto.randomUUID();
-    if (typeof window !== "undefined" && window.fbq) {
+    if (typeof window !== "undefined" && window.fbq && hasAnalyticsConsent()) {
       window.fbq(
         "track",
         "Purchase",
@@ -88,7 +92,7 @@ export const pixel = {
 
   completeRegistration(): string {
     const eventId = crypto.randomUUID();
-    if (typeof window !== "undefined" && window.fbq) {
+    if (typeof window !== "undefined" && window.fbq && hasAnalyticsConsent()) {
       window.fbq("track", "CompleteRegistration", {}, { eventID: eventId });
     }
     return eventId;

@@ -9,17 +9,27 @@
  *     usePixelPageView();
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { pixel, getFbpCookie, getFbcCookie } from "../lib/pixel";
 import { trpc } from "../lib/trpc";
+import { hasAnalyticsConsent, onConsentChange } from "../lib/consent";
 
 export function usePixelPageView() {
   const [location] = useLocation();
   const relayEvent = trpc.meta.relayEvent.useMutation();
   const lastTrackedPath = useRef<string>("");
+  const [consented, setConsented] = useState(hasAnalyticsConsent);
+
+  // Follow the visitor's choice, including a change made during this visit.
+  useEffect(
+    () => onConsentChange(record => setConsented(record.analytics)),
+    []
+  );
 
   useEffect(() => {
+    // Nothing is sent, here or to the server relay, without consent.
+    if (!consented) return;
     // Avoid duplicate fires for the same path
     if (location === lastTrackedPath.current) return;
     lastTrackedPath.current = location;
@@ -38,5 +48,5 @@ export function usePixelPageView() {
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location]);
+  }, [location, consented]);
 }

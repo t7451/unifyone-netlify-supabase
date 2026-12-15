@@ -1,7 +1,7 @@
 import { Resend } from "resend";
 import { getDb } from "../db";
 import { emailSubscribers } from "../../drizzle/schema";
-import { eq, and, lt } from "drizzle-orm";
+import { eq, and, lt, gt, asc } from "drizzle-orm";
 import { emailTemplates } from "./emailTemplates";
 
 function getResendClient(): Resend | null {
@@ -30,6 +30,64 @@ const DRIP_SCHEDULE = [
   [4, 168, "successStories"] as const,
   [5, 336, "limitedOffer"] as const,
 ];
+
+/**
+ * Safety limits. These exist so that switching email sending on after a long
+ * quiet period (or after a bug) can never send a burst of old emails.
+ *
+ * - A drip is only sent inside a window that starts when it is due and ends
+ *   MAX_HOURS_LATE later. Subscribers who missed the window are skipped, not
+ *   caught up.
+ * - A subscriber gets at most one drip per run, and at least
+ *   MIN_HOURS_BETWEEN_DRIPS apart.
+ * - One run sends at most MAX_SENDS_PER_RUN emails.
+ */
+export const MAX_HOURS_LATE = 72;
+export const MIN_HOURS_BETWEEN_DRIPS = 12;
+export const MAX_SENDS_PER_RUN = 50;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+type DripCandidate = {
+  createdAt: Date;
+  dripsCompleted: number;
+  lastDripSentAt: Date | null;
+};
+
+/**
+ * Decide which drip, if any, a subscriber should get right now.
+ *
+ * Only the next drip in order is considered (dripsCompleted + 1), so a
+ * subscriber never receives drip 5 without drips 2-4. Returns null when the
+ * next drip is not due yet, was due too long ago, or was sent too recently
+ * after the previous one.
+ */
+export function pickDueDrip(
+  subscriber: DripCandidate,
+  now: Date = new Date()
+): { dripNumber: number; templateKey: keyof typeof emailTemplates } | null {
+  const next = DRIP_SCHEDULE.find(([n]) => n === subscriber.dripsCompleted + 1);
+  if (!next) return null;
+  const [dripNumber, hoursAfter, templateKey] = next;
+
+  const dueAt = subscriber.createdAt.getTime() + hoursAfter * HOUR_MS;
+  const lateByMs = now.getTime() - dueAt;
+  if (lateByMs < 0) return null;
+  if (lateByMs > MAX_HOURS_LATE * HOUR_MS) return null;
+
+  if (
+    subscriber.lastDripSentAt &&
+    now.getTime() - subscriber.lastDripSentAt.getTime() <
+      MIN_HOURS_BETWEEN_DRIPS * HOUR_MS
+  ) {
+    return null;
+  }
+
+  return {
+    dripNumber,
+    templateKey: templateKey as keyof typeof emailTemplates,
+  };
+}
 
 /**
  * Send a single drip email
@@ -119,14 +177,14 @@ async function sendDripEmail(
 }
 
 /**
- * Process all pending drip emails
+ * Process pending drip emails
  *
- * Called by a cron job (e.g., every hour). Checks all subscribers and sends
- * any drips that are due based on their createdAt timestamp.
+ * Called hourly by netlify/functions/drip-scheduler-scheduled.mts. Each run
+ * looks at recent subscribers and sends each one at most one drip, using the
+ * limits above.
  *
- * Edge-case handling:
  * - Skips subscribers who have unsubscribed or bounced
- * - Gracefully handles missing RESEND_API_KEY (logs warning, returns early)
+ * - Returns early (no DB access) when RESEND_API_KEY is not configured
  * - Isolates per-subscriber errors so one failure doesn't abort the batch
  */
 export async function processPendingDrips(): Promise<{
@@ -150,61 +208,73 @@ export async function processPendingDrips(): Promise<{
       return { processed: 0, sent: 0, errors: 0 };
     }
 
+    const now = new Date();
+    const lastHoursAfter = Math.max(...DRIP_SCHEDULE.map(([, h]) => h));
+    // Anyone older than the last drip plus its window can never be eligible.
+    const oldestEligible = new Date(
+      now.getTime() - (lastHoursAfter + MAX_HOURS_LATE) * HOUR_MS
+    );
+
+    const candidates = await db
+      .select()
+      .from(emailSubscribers)
+      .where(
+        and(
+          eq(emailSubscribers.status, "subscribed"),
+          lt(emailSubscribers.dripsCompleted, DRIP_SCHEDULE.length),
+          gt(emailSubscribers.createdAt, oldestEligible)
+        )
+      )
+      .orderBy(asc(emailSubscribers.createdAt))
+      .limit(500);
+
     let sent = 0;
     let errors = 0;
+    let processed = 0;
 
-    // For each drip in the schedule
-    for (const [dripNumber, hoursAfter, templateKey] of DRIP_SCHEDULE) {
-      // Calculate the cutoff time (now - hoursAfter)
-      const cutoffTime = new Date(Date.now() - hoursAfter * 60 * 60 * 1000);
-
-      // Find subscribers who:
-      // 1. Have createdAt before the cutoff (enough time has passed)
-      // 2. Have dripsCompleted < dripNumber (haven't received this drip yet)
-      // 3. Are subscribed (excludes unsubscribed and bounced)
-      const dueSubscribers = await db
-        .select()
-        .from(emailSubscribers)
-        .where(
-          and(
-            lt(emailSubscribers.createdAt, cutoffTime),
-            lt(emailSubscribers.dripsCompleted, dripNumber),
-            eq(emailSubscribers.status, "subscribed")
-          )
+    for (const subscriber of candidates) {
+      if (sent >= MAX_SENDS_PER_RUN) {
+        console.warn(
+          `[Drip] Reached the per-run cap of ${MAX_SENDS_PER_RUN}; the rest wait for the next run`
         );
+        break;
+      }
 
-      // Send drip to each due subscriber, isolating errors per-subscriber
-      for (const subscriber of dueSubscribers) {
-        try {
-          const result = await sendDripEmail(
-            subscriber.id,
-            dripNumber,
-            templateKey
-          );
-          if (result.success) {
-            sent++;
-          } else {
-            errors++;
-            console.warn(
-              `[Drip] Failed drip ${dripNumber} for ${subscriber.email}: ${result.error}`
-            );
-          }
-        } catch (subscriberError) {
-          // Isolate per-subscriber errors so one crash doesn't abort the entire batch
+      const due = pickDueDrip(subscriber, now);
+      if (!due) continue;
+      processed++;
+
+      try {
+        const result = await sendDripEmail(
+          subscriber.id,
+          due.dripNumber,
+          due.templateKey
+        );
+        if (result.success) {
+          sent++;
+        } else {
           errors++;
-          const msg =
-            subscriberError instanceof Error
-              ? subscriberError.message
-              : String(subscriberError);
-          console.error(
-            `[Drip] Unexpected error processing subscriber ${subscriber.id} (drip ${dripNumber}): ${msg}`
+          console.warn(
+            `[Drip] Failed drip ${due.dripNumber} for ${subscriber.email}: ${result.error}`
           );
         }
+      } catch (subscriberError) {
+        // Isolate per-subscriber errors so one crash doesn't abort the entire batch
+        errors++;
+        const msg =
+          subscriberError instanceof Error
+            ? subscriberError.message
+            : String(subscriberError);
+        console.error(
+          `[Drip] Unexpected error processing subscriber ${subscriber.id} (drip ${due.dripNumber}): ${msg}`
+        );
       }
     }
 
-    console.log(`[Drip] Batch complete — sent: ${sent}, errors: ${errors}`);
-    return { processed: DRIP_SCHEDULE.length, sent, errors };
+    console.log(
+      `[Drip] Batch complete — due: ${processed}, sent: ${sent}, errors: ${errors}`
+    );
+    return { processed, sent, errors };
   } catch (error) {
     console.error("[Drip] Fatal error in processPendingDrips:", error);
     return { processed: 0, sent: 0, errors: 1 };
@@ -242,6 +312,30 @@ export async function sendWelcomeEmail(
     }
 
     console.log(`[Welcome] Sent to ${email} (ID: ${result.data?.id})`);
+
+    // The welcome email is drip 1. Record it so the scheduler does not send it
+    // a second time. Best effort: a failure here must not fail the sign-up.
+    try {
+      const db = await getDb();
+      if (db) {
+        await db
+          .update(emailSubscribers)
+          .set({ dripsCompleted: 1, lastDripSentAt: new Date() })
+          .where(
+            and(
+              eq(emailSubscribers.email, email),
+              lt(emailSubscribers.dripsCompleted, 1)
+            )
+          );
+      }
+    } catch (markError) {
+      console.warn(
+        `[Welcome] Sent to ${email} but could not record it: ${
+          markError instanceof Error ? markError.message : String(markError)
+        }`
+      );
+    }
+
     return { success: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);

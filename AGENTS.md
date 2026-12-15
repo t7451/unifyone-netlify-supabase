@@ -58,21 +58,29 @@ not send, and new sign-ups are marked verified automatically.
 
 Needs the owner. Order matters:
 
-1. Verify `1commerce.online` in Resend (DNS records).
-2. Before adding the key, deal with the drip backlog: the hourly job
-   (`server/_core/dripScheduler.ts`) sends every overdue drip to every
-   subscribed address, so old subscribers would get several emails at once.
-3. Add `RESEND_API_KEY` in Netlify. This also turns on the sign-in block for
+1. Verify `1commerce.online` in Resend (DNS records). The domain was added on
+   2026-12-15 and needs a DKIM TXT record and two CNAMEs at its DNS host.
+2. Add `RESEND_API_KEY` in Netlify. This also turns on the sign-in block for
    accounts marked unverified (`server/_core/customAuth.ts`), so confirm
-   delivery works right away.
+   delivery works right away. Secrets are pasted by the owner, not by an agent.
 
-**2. Some tracking does not wait for consent.** Google Tag Manager and
-Searchable Analytics load from `client/index.html` for every visitor. The Meta
-Pixel (`client/src/lib/metaPixelInit.ts`, when `VITE_META_PIXEL_ID` is set) and
-the server relay (`usePixelPageView`) do not check consent either. Compare with
-the Privacy Policy and the cookie banner, then gate them or correct the wording.
-The GTM container `GTM-K2CL4G7H` had no tags when checked; removing it is an
-option.
+The drip backlog risk is fixed in code (2026-12-15): a subscriber gets at most
+one drip per run, only inside a 72-hour window after it was due, at least 12
+hours apart, and a run sends at most 50. The welcome email sent at sign-up now
+marks drip 1 as done, so it is no longer sent a second time. Receiving email is
+not built: nothing in the app reads inbound mail. Forward `hello@` with the DNS
+host's email routing, or enable receiving on the domain in Resend.
+
+**2. Tracking and consent (fixed 2026-12-15, verify).** On the live site, with
+analytics allowed, GTM and Searchable Analytics did not load and `window.sa` was
+undefined: the inline loader in `client/index.html` is blocked by the
+Content-Security-Policy nonce, so they were never running. The Meta Pixel is not
+configured in production. All of them, plus the Meta server relay
+(`usePixelPageView`), now wait for analytics consent, so they cannot start
+without it if the CSP or the pixel ID changes. If you want Searchable Analytics
+or GTM to actually run, move the loader into a script module and keep it behind
+`hasAnalyticsConsent()`. Not touched: `client/src/lib/impactCapture.ts`
+(affiliate click capture).
 
 **3. Recheck errors and speed after 2026-12-18.** In the week before the deploy
 the `server` function had many 499s (mostly map tiles under

@@ -5,26 +5,37 @@
  * Content-Security-Policy can omit 'unsafe-inline' from script-src.
  *
  * Only loads the Pixel SDK when VITE_META_PIXEL_ID is a non-empty string that
- * doesn't look like an unsubstituted Vite placeholder.
+ * doesn't look like an unsubstituted Vite placeholder, and only after the
+ * visitor has allowed analytics (see consent.ts). Nothing from Meta is
+ * requested before that.
  */
+
+import { hasAnalyticsConsent, onConsentChange } from "./consent";
 
 // pixel.ts already declares window.fbq as (...args: unknown[]) => void | undefined.
 // We cast to any when setting up the SDK stub to avoid redeclaring the type here.
 
-export function initMetaPixel(): void {
-  const pixelId = import.meta.env.VITE_META_PIXEL_ID as string | undefined;
+type PixelWindow = Window & Record<string, any>;
 
+export function initMetaPixel(
+  win: Window = window,
+  doc: Document = document,
+  pixelId: string | undefined = import.meta.env.VITE_META_PIXEL_ID as
+    | string
+    | undefined
+): void {
   // Meta Pixel IDs are 15-16 digit numeric strings. Reject anything shorter
   // than 5 characters as obviously invalid, and skip unsubstituted Vite
   // placeholders (e.g. "%VITE_META_PIXEL_ID%" when the env var is not set).
   if (!pixelId || pixelId.length < 5 || pixelId.startsWith("%VITE_")) return;
 
-  if (typeof window === "undefined") return;
+  // Never load before the visitor has agreed.
+  if (!hasAnalyticsConsent()) return;
+
+  const w = win as PixelWindow;
 
   // Guard: don't double-init
-  if (window.fbq) return;
-
-  const w = window as any;
+  if (w.fbq) return;
 
   // Minimal stub so callers can queue events before the SDK loads
   const fbqFn: any = function (...args: unknown[]) {
@@ -44,15 +55,25 @@ export function initMetaPixel(): void {
   if (!w._fbq) w._fbq = fbqFn;
 
   // Inject the Pixel SDK script dynamically — keeps it out of index.html
-  const script = document.createElement("script");
+  const script = doc.createElement("script");
   script.async = true;
   script.src = "https://connect.facebook.net/en_US/fbevents.js";
-  const firstScript = document.getElementsByTagName("script")[0];
-  firstScript?.parentNode?.insertBefore(script, firstScript);
+  const firstScript = doc.getElementsByTagName("script")[0];
+  if (firstScript?.parentNode) {
+    firstScript.parentNode.insertBefore(script, firstScript);
+  } else {
+    doc.head.appendChild(script);
+  }
 
-  w.fbq("init", pixelId);
-  w.fbq("track", "PageView");
+  fbqFn("init", pixelId);
+  fbqFn("track", "PageView");
 }
 
-// Auto-initialise when this module is imported
-initMetaPixel();
+// Initialise now for visitors who already agreed, and later for anyone who
+// agrees during this visit.
+if (typeof window !== "undefined") {
+  initMetaPixel();
+  onConsentChange(record => {
+    if (record.analytics) initMetaPixel();
+  });
+}

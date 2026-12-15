@@ -21,6 +21,7 @@ export default defineConfig({
       "client/src/lib/sseRetry.test.ts",
       "client/src/lib/estimatorForm.test.ts",
       "client/src/lib/ga.test.ts",
+      "client/src/lib/metaPixelInit.test.ts",
     ],
   },
 });
