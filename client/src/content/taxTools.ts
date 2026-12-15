@@ -45,9 +45,9 @@ export const TAX_TOOLS = {
       "Plan a 2026 tax reserve using net business profit, household income, withholding and a separately entered state/local reserve.",
   },
   "quarterly-tax-estimator": {
-    title: "2026 Quarterly Tax Estimator",
+    title: "2026 Quarterly Tax Estimator for Drivers",
     description:
-      "Compare modeled federal estimated-payment targets, withholding and eligible prior-year tax using 2026 rules and due dates.",
+      "Enter 2026 earnings and miles to see what to send the IRS by January 15, 2027, and why. Free, no account.",
   },
   "se-tax-calculator": {
     title: "2026 Self-Employment Tax Calculator",
@@ -55,3 +55,44 @@ export const TAX_TOOLS = {
       "Estimate 2026 Social Security, Medicare and Additional Medicare Tax with wage-base coordination and the regular SE tax deduction.",
   },
 } as const;
+
+export const QUARTERLY_FAQS = [
+  {
+    q: "What do I need?",
+    a: "Your 2026 app earnings, your business miles before and after July 1, other business expenses, any estimated payments already sent, and any federal tax withheld from a paycheck. Your 2025 total tax and adjusted gross income are optional and can lower the required payment.",
+  },
+  {
+    q: "Why are miles split at July 1?",
+    a: "The IRS business mileage rate is 72.5 cents a mile for January 1 through June 30, 2026 and 76 cents from July 1. The standard rate covers gas, repairs, insurance and depreciation, so do not also list those as expenses.",
+  },
+  {
+    q: "Do tips change the answer?",
+    a: "They can. Delivery and rideshare driving are on the IRS list of tipped occupations. Qualified tips reported to you can lower income tax, up to $25,000, but not self-employment tax. The deduction shrinks above $150,000 of income, or $300,000 filing jointly.",
+  },
+  {
+    q: "I missed the earlier payments. What now?",
+    a: "Send what is shown by January 15, 2027. The IRS can still add a penalty for the earlier dates, which this estimate does not calculate. You can skip the January payment if you file your 2026 return and pay the whole balance by February 1, 2027.",
+  },
+  {
+    q: "Is anything I type saved or sent?",
+    a: "The amounts stay in your browser. They are saved only if you choose Save on this device. We count that an estimate was completed, without the amounts or who you are.",
+  },
+];
+
+export const QUARTERLY_SOURCES = [
+  TAX_TOOL_SOURCES[0],
+  {
+    label: "IRS: standard mileage rates",
+    url: "https://www.irs.gov/tax-professionals/standard-mileage-rates",
+  },
+  {
+    label: "IRS: tips and other new deductions for workers",
+    url: "https://www.irs.gov/newsroom/working-families-tax-cuts-individuals-and-workers",
+  },
+  {
+    label:
+      "IRS: business income deduction amounts for 2026 (Rev. Proc. 2025-32)",
+    url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+  },
+  TAX_TOOL_SOURCES[1],
+];

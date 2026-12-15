@@ -18,6 +18,9 @@ export default defineConfig({
       "server/**/*.test.ts",
       "server/**/*.spec.ts",
       "client/src/lib/staticHeadDedupe.test.ts",
+      "client/src/lib/sseRetry.test.ts",
+      "client/src/lib/estimatorForm.test.ts",
+      "client/src/lib/ga.test.ts",
     ],
   },
 });

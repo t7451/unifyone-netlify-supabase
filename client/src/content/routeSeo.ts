@@ -1,4 +1,10 @@
-import { TAX_TOOLS, TAX_TOOL_FAQS, TAX_TOOL_SOURCES } from "./taxTools";
+import {
+  QUARTERLY_FAQS,
+  QUARTERLY_SOURCES,
+  TAX_TOOLS,
+  TAX_TOOL_FAQS,
+  TAX_TOOL_SOURCES,
+} from "./taxTools";
 import {
   STATE_TAX_GUIDES,
   HOW_GIG_TAXES_WORK,
@@ -337,17 +343,23 @@ const ROTH_IRA_LINKS = [
 ];
 
 export const ROUTE_SEO: RouteSeo[] = [
-  ...Object.entries(TAX_TOOLS).map(([slug, meta]) => ({
-    path: `/tools/${slug}`,
-    title: `${meta.title} | UnifyOne`,
-    description: meta.description,
-    body: [
-      "Reviewed November 7, 2026. 2026 planning basis.",
-      meta.description,
-      ...TAX_TOOL_FAQS.flatMap(({ q, a }) => [q, a]),
-    ],
-    externalLinks: TAX_TOOL_SOURCES,
-  })),
+  ...Object.entries(TAX_TOOLS).map(([slug, meta]) => {
+    const quarterly = slug === "quarterly-tax-estimator";
+    return {
+      path: `/tools/${slug}`,
+      title: `${meta.title} | UnifyOne`,
+      description: meta.description,
+      body: [
+        `Reviewed ${quarterly ? "December 14" : "November 7"}, 2026. 2026 planning basis.`,
+        meta.description,
+        ...(quarterly ? QUARTERLY_FAQS : TAX_TOOL_FAQS).flatMap(({ q, a }) => [
+          q,
+          a,
+        ]),
+      ],
+      externalLinks: quarterly ? QUARTERLY_SOURCES : TAX_TOOL_SOURCES,
+    };
+  }),
   ...[...STATE_TAX_GUIDES, ...CITY_TAX_GUIDES].map(guide => ({
     path: `/${guide.slug}`,
     title: `${guide.title} | UnifyOne`,
@@ -1272,7 +1284,7 @@ export const ROUTE_SEO: RouteSeo[] = [
     path: "/privacy",
     title: "Privacy Policy | UnifyOne",
     description:
-      "UnifyOne Privacy Policy — how 1Commerce LLC collects, uses, and protects your data in compliance with CCPA and GDPR. Last updated March 2026.",
+      "UnifyOne Privacy Policy — how 1Commerce LLC collects, uses, and protects your data in compliance with CCPA and GDPR. Last updated December 2026.",
   },
   {
     path: "/terms",

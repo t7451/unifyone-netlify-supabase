@@ -8,6 +8,7 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 import { httpBatchLink, TRPCClientError } from "@trpc/client";
+import { initAnalytics } from "./lib/ga";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
 import superjson from "superjson";
@@ -135,6 +136,7 @@ function initializeApp() {
     // Drop the static <title>/<meta>/canonical from index.html once React 19
     // hoists the page's own tags, so rendered pages never carry duplicates.
     installStaticHeadDedupe();
+    initAnalytics();
 
     createRoot(rootElement).render(
       <HelmetProvider>

@@ -17,20 +17,21 @@
 
 import { Resend } from "resend";
 import { readFile } from "node:fs/promises";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { getAppUrl } from "./env";
 
 const FROM = "UnifyOne <hello@1commerce.online>";
 const SUBJECT = "Your Cathedral Blueprint is inside";
 
-// Note: do NOT name this `__dirname`. When esbuild bundles this module into
-// the Netlify function as ESM, it injects its own `const __dirname` shim for
-// CommonJS interop; a same-named top-level declaration here collides with it
-// ("Identifier '__dirname' has already been declared"), crashing the entire
-// /api/* function at load.
-const moduleDir = dirname(fileURLToPath(import.meta.url));
-const PDF_PATH = resolve(moduleDir, "..", "assets", "cathedral-blueprint.pdf");
+// Resolved from the working directory, not this module's location: the Netlify
+// function is bundled into a single file elsewhere in the tree, and
+// `included_files` keeps server/assets at this path in the deployed package.
+const PDF_PATH = resolve(
+  process.cwd(),
+  "server",
+  "assets",
+  "cathedral-blueprint.pdf"
+);
 
 function html(downloadUrl: string | null): string {
   const cta = downloadUrl

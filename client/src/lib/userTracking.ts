@@ -2,9 +2,11 @@
  * UnifyOne — Unified user tracking
  *
  * Thin wrappers that fan-out to every analytics provider loaded on the page
- * (Plausible, Umami, Meta Pixel). All calls are no-ops when the provider's
+ * (Plausible, Umami, Meta Pixel; named events also go to GA4). All calls are no-ops when the provider's
  * global isn't present so there are no hard dependencies on env vars.
  */
+
+import { gaEvent } from "./ga";
 
 declare global {
   interface Window {
@@ -88,6 +90,7 @@ export function trackEvent(
 ): void {
   callPlausible(name, { props });
   window.umami?.track(name, props);
+  gaEvent(name, props);
 }
 
 export function trackLogin(
