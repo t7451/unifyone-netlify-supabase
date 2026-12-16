@@ -66,9 +66,14 @@ Needs the owner. Order matters:
    It also turns on the sign-in block for accounts marked unverified
    (`server/_core/customAuth.ts`), so confirm a fresh sign-up gets its email
    right away. Secrets are pasted by the owner, not by an agent.
-3. Not checked: Microsoft 365 handles mail for the domain (MX), and the root
-   SPF (`include:secureserver.net`) has no Microsoft entry, so mail sent from
-   Outlook as @1commerce.online may fail SPF unless Microsoft DKIM is set up.
+3. Partly done 2026-12-16: Microsoft 365 handles mail for the domain (MX). The
+   root SPF now reads `v=spf1 include:spf.protection.outlook.com
+include:secureserver.net -all` (was GoDaddy only). Still open, needs the
+   owner's Microsoft admin: the two Microsoft DKIM CNAMEs (`selector1` and
+   `selector2` under `_domainkey`) do not exist yet. DMARC is `p=quarantine`
+   at 100% with strict alignment, so until DKIM is on, Outlook mail relies on
+   SPF alone. Mailchimp and Shopify senders also use the domain; keep the SPF
+   under 10 DNS lookups if you add anything.
 
 The drip backlog risk is fixed in code (2026-12-15): a subscriber gets at most
 one drip per run, only inside a 72-hour window after it was due, at least 12
@@ -101,13 +106,14 @@ too few to call it fixed.
 elsewhere, then upgrade or remove them. Then upgrade the rest, mainly what comes
 through `@modelcontextprotocol/sdk`. One change per pull request, full gate each.
 
-**5. Terms of Service still describes credit redemption**, which no longer
-exists. Needs the owner's approval for the wording. Share rewards are now off
-on purpose (2026-12-16): `referral.awardSocialShare` throws
-`PRECONDITION_FAILED`, and `Referrals.tsx` no longer calls it or lists share
-rates; it fired whenever a share window was opened, so it was unverifiable.
-Referral signups (500) and paid conversions (2000) still earn credits. Before
-anyone builds redemption or share rewards again, make them verifiable.
+**5. Terms of Service (fixed 2026-12-16).** Section 5 of
+`client/src/pages/TermsOfService.tsx` now matches the product: credits come
+from referral signups (500) and paid conversions (2000), cannot be redeemed or
+paid out, and sharing on social media earns nothing. Share rewards are off on
+purpose: `referral.awardSocialShare` throws `PRECONDITION_FAILED`, and
+`Referrals.tsx` no longer calls it or lists share rates; it fired whenever a
+share window was opened, so it was unverifiable. If redemption or share rewards
+are ever built, make them verifiable first and update the Terms before launch.
 
 **6. Shared rate limiting is off.** `/api/health` reports Redis `unconfigured`,
 so limits are per function instance. Needs Upstash credentials from the owner.
@@ -126,10 +132,13 @@ stop rebuilding tools. The owner is posting it to drivers. The count is at
 **9. Social accounts** can only be connected by the platform admin, so other
 tenants cannot publish.
 
-**10. Stale branches and PRs.** Ask the owner before closing or deleting:
-PR #470 (older handoff; its pageview figure is unsupported, and this file
-replaces it), Dependabot PRs #457 and #459, `backup/codex-2026-10-31`,
-`feat/chime-emergency-fund-placement` (no shared history with `main`).
+**10. Stale branches and PRs (cleaned 2026-12-16).** Closed PRs #470, #457 and
+#459. Deleted `claude/practical-ride-a65auu`, `claude/handoff-step2-stubs` and
+`claude/tax-estimator-rebuild`. Kept on purpose, ask the owner first:
+`backup/codex-2026-10-31` (one unique file, a 793-line `TODO.md` backup) and
+`feat/chime-emergency-fund-placement` (sponsored Chime mention; keep that
+rule). The Dependabot pip branch may still exist; Dependabot removes it. The
+pnpm 10.34.5 patch bump from #457 was not applied; redo it through the gate.
 
 ## Not checked
 

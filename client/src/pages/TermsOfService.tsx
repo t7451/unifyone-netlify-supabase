@@ -107,25 +107,23 @@ export default function TermsOfService() {
               5. Promote & Earn Program
             </h2>
             <p>
-              The Promote & Earn referral program allows users to earn credits
-              by sharing UnifyOne on social media and referring new users.
-              Credits are:
+              The Promote & Earn referral program lets you earn credits when
+              people you refer join UnifyOne. Credits are added to your account
+              balance when a referred person signs up, and again if that person
+              becomes a paying customer. Sharing a link on social media does not
+              earn credits by itself.
             </p>
-            <ul className="list-disc pl-6 space-y-1 mt-2 text-sm">
-              <li>
-                Non-transferable and have no cash value outside of subscription
-                credits
-              </li>
-              <li>
-                Applied as discounts against future subscription invoices only
-              </li>
-              <li>Subject to a minimum redemption of 100 credits ($1.00)</li>
-              <li>Forfeited upon account termination</li>
-            </ul>
+            <p className="mt-2">
+              Credits cannot currently be redeemed, exchanged or paid out. If
+              redemption becomes available, we will publish the rules before it
+              starts. Credits are non-transferable, have no cash value, and are
+              forfeited when an account is terminated.
+            </p>
             <p className="mt-2">
               All promotional content must include FTC-required disclosure
               language. Fraudulent referrals (self-referrals, fake accounts)
-              will result in credit forfeiture and possible account termination.
+              will result in removal of credits and possible account
+              termination. We may change or end the program at any time.
             </p>
           </section>
 
