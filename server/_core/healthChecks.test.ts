@@ -146,6 +146,38 @@ describe("checkResend", () => {
     expect(fetcher.mock.calls[0][0]).toBe("https://api.resend.com/domains");
   });
 
+  it("returns 'ok' for a send-only key (401 restricted_api_key)", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(mockResponse(401, { name: "restricted_api_key" }));
+    const r = await checkResend({
+      apiKey: "re_x",
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(r.status).toBe("ok");
+  });
+
+  it("returns 'down' on any other 401", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(mockResponse(401, { name: "missing_api_key" }));
+    const r = await checkResend({
+      apiKey: "re_x",
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(r.status).toBe("down");
+    expect(r.error).toBe("Resend HTTP 401");
+  });
+
+  it("returns 'down' on a 401 with an unreadable body", async () => {
+    const fetcher = vi.fn().mockResolvedValue(mockResponse(401, "not json"));
+    const r = await checkResend({
+      apiKey: "re_x",
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(r.status).toBe("down");
+  });
+
   it("returns 'down' on 500", async () => {
     const fetcher = vi.fn().mockResolvedValue(mockResponse(500, { err: "x" }));
     const r = await checkResend({

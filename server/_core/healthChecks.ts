@@ -213,7 +213,7 @@ export async function checkStripe(
 
 /**
  * Pings Resend via `GET /domains`. Returns "unconfigured" when RESEND_API_KEY
- * is missing.
+ * is missing. A send-only key (401 restricted_api_key) counts as healthy.
  */
 export async function checkResend(
   opts: {
@@ -236,6 +236,12 @@ export async function checkResend(
       signal: ctl.signal,
     });
     if (!res.ok) {
+      // A "Sending access" key is valid for POST /emails (all this app does)
+      // but Resend answers every other endpoint, including this probe, with
+      // 401 restricted_api_key. That is a working key, not an outage.
+      if (res.status === 401 && (await isRestrictedKeyResponse(res))) {
+        return ok(Date.now() - start);
+      }
       return down(Date.now() - start, `Resend HTTP ${res.status}`);
     }
     return ok(Date.now() - start);
@@ -243,6 +249,15 @@ export async function checkResend(
     return down(Date.now() - start, err);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function isRestrictedKeyResponse(res: Response): Promise<boolean> {
+  try {
+    const body = (await res.json()) as { name?: unknown } | null;
+    return body?.name === "restricted_api_key";
+  } catch {
+    return false;
   }
 }
 
