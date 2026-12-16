@@ -28,7 +28,7 @@ export default function TermsOfService() {
             Terms of Service
           </h1>
           <p className="text-muted-foreground text-sm">
-            UnifyOne · 1Commerce LLC · Last updated: March 2026
+            UnifyOne · 1Commerce LLC · Last updated: December 2026
           </p>
         </div>
 
