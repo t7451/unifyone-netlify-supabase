@@ -66,21 +66,30 @@ Needs the owner. Order matters:
    It also turns on the sign-in block for accounts marked unverified
    (`server/_core/customAuth.ts`), so confirm a fresh sign-up gets its email
    right away. Secrets are pasted by the owner, not by an agent.
-3. Partly done 2026-12-16: Microsoft 365 handles mail for the domain (MX). The
-   root SPF now reads `v=spf1 include:spf.protection.outlook.com
-include:secureserver.net -all` (was GoDaddy only). Still open, needs the
-   owner's Microsoft admin: the two Microsoft DKIM CNAMEs (`selector1` and
-   `selector2` under `_domainkey`) do not exist yet. DMARC is `p=quarantine`
-   at 100% with strict alignment, so until DKIM is on, Outlook mail relies on
-   SPF alone. Mailchimp and Shopify senders also use the domain; keep the SPF
-   under 10 DNS lookups if you add anything.
+3. Done 2026-12-16: Microsoft 365 handles mail for the domain (MX); the
+   mailbox is a GoDaddy-resold Microsoft 365 account, and its aliases can be
+   managed in either the GoDaddy Email & Office page or the Microsoft 365 admin
+   center. The root SPF reads `v=spf1 include:spf.protection.outlook.com
+include:secureserver.net -all`. Microsoft DKIM keys were created for the domain,
+   the two CNAMEs (`selector1` and `selector2` under `_domainkey`, DNS only in
+   Cloudflare) resolve, and DKIM signing was switched on in the Microsoft
+   Defender portal. Microsoft says the status can take several minutes to sync,
+   so recheck it shows "Signing DKIM signatures" before relying on it. DMARC is
+   `p=quarantine` at 100% with strict alignment. Mailchimp and Shopify senders
+   also use the domain; keep the SPF under 10 DNS lookups if you add anything.
+4. Done 2026-12-16: the app sends everything from `hello@`, and that address did
+   not exist as a mailbox or alias, so replies bounced. It is now an alias on
+   the owner's mailbox. Deploy alerts default to a different address
+   (`server/adminOps.ts`) that is also not an alias; set `DEPLOY_ALERT_EMAIL` in
+   Netlify, or add that alias, before counting on those alerts.
 
 The drip backlog risk is fixed in code (2026-12-15): a subscriber gets at most
 one drip per run, only inside a 72-hour window after it was due, at least 12
 hours apart, and a run sends at most 50. The welcome email sent at sign-up now
 marks drip 1 as done, so it is no longer sent a second time. Receiving email is
-not built: nothing in the app reads inbound mail. Forward `hello@` with the DNS
-host's email routing, or enable receiving on the domain in Resend.
+not built: nothing in the app reads inbound mail. Replies to `hello@` now reach
+the owner's Microsoft 365 mailbox through the alias, so no Resend receiving
+setup is needed.
 
 **2. Tracking and consent (fixed 2026-12-15, verify).** On the live site, with
 analytics allowed, GTM and Searchable Analytics did not load and `window.sa` was
