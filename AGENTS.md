@@ -124,8 +124,20 @@ purpose: `referral.awardSocialShare` throws `PRECONDITION_FAILED`, and
 share window was opened, so it was unverifiable. If redemption or share rewards
 are ever built, make them verifiable first and update the Terms before launch.
 
-**6. Shared rate limiting is off.** `/api/health` reports Redis `unconfigured`,
-so limits are per function instance. Needs Upstash credentials from the owner.
+**6. Shared rate limiting is on (2026-12-16).** Upstash credentials are set and
+`/api/health` reports Redis `ok`, so limits are shared across function
+instances. Netlify env changes only reach functions on a new deploy.
+
+**6a. Netlify function env is near the 4 KB Lambda cap.** Every variable with
+Functions scope counts (name plus value); over 4 KB the deploy fails at function
+upload ("environment variables exceed the 4KB limit") even though the build
+passes. On 2026-12-16 eight variables the server never reads were moved to
+Builds-only scope to make room: `VITE_SUPABASE_DATABASE_URL`,
+`SUPABASE_DATABASE_URL`, `VITE_ANALYTICS_ENDPOINT`, `VITE_ANALYTICS_WEBSITE_ID`,
+`VITE_ROUTEPULSE_CAM_PROXY`, `GITHUB_OWNER`, `PNPM_FLAGS`,
+`COREPACK_ENABLE_STRICT`. Before adding a function-scoped variable, check it
+fits; if you add server code that reads one of those eight, give it Functions
+scope again and trim something else. Ask the owner before changing env scopes.
 
 ### Revenue
 
