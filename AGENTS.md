@@ -58,11 +58,17 @@ not send, and new sign-ups are marked verified automatically.
 
 Needs the owner. Order matters:
 
-1. Verify `1commerce.online` in Resend (DNS records). The domain was added on
-   2026-12-15 and needs a DKIM TXT record and two CNAMEs at its DNS host.
-2. Add `RESEND_API_KEY` in Netlify. This also turns on the sign-in block for
-   accounts marked unverified (`server/_core/customAuth.ts`), so confirm
-   delivery works right away. Secrets are pasted by the owner, not by an agent.
+1. Done 2026-12-16: `1commerce.online` is verified in Resend (ownership claim,
+   DKIM TXT, `send` and `rsend` CNAMEs in Cloudflare; the old `send` MX and SPF
+   TXT were removed because they conflicted with the `send` CNAME).
+2. Done 2026-12-16: the owner added `RESEND_API_KEY` in Netlify. It only takes
+   effect on the next deploy; `/api/health` showing resend `ok` is the check.
+   It also turns on the sign-in block for accounts marked unverified
+   (`server/_core/customAuth.ts`), so confirm a fresh sign-up gets its email
+   right away. Secrets are pasted by the owner, not by an agent.
+3. Not checked: Microsoft 365 handles mail for the domain (MX), and the root
+   SPF (`include:secureserver.net`) has no Microsoft entry, so mail sent from
+   Outlook as @1commerce.online may fail SPF unless Microsoft DKIM is set up.
 
 The drip backlog risk is fixed in code (2026-12-15): a subscriber gets at most
 one drip per run, only inside a 72-hour window after it was due, at least 12
@@ -96,8 +102,12 @@ elsewhere, then upgrade or remove them. Then upgrade the rest, mainly what comes
 through `@modelcontextprotocol/sdk`. One change per pull request, full gate each.
 
 **5. Terms of Service still describes credit redemption**, which no longer
-exists. Needs the owner's approval for the wording. Before anyone builds
-redemption again, make share rewards verifiable.
+exists. Needs the owner's approval for the wording. Share rewards are now off
+on purpose (2026-12-16): `referral.awardSocialShare` throws
+`PRECONDITION_FAILED`, and `Referrals.tsx` no longer calls it or lists share
+rates; it fired whenever a share window was opened, so it was unverifiable.
+Referral signups (500) and paid conversions (2000) still earn credits. Before
+anyone builds redemption or share rewards again, make them verifiable.
 
 **6. Shared rate limiting is off.** `/api/health` reports Redis `unconfigured`,
 so limits are per function instance. Needs Upstash credentials from the owner.

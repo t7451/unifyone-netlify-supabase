@@ -85,3 +85,11 @@ describe("referral.redeemCredits", () => {
     ]);
   });
 });
+
+describe("share rewards", () => {
+  it("are switched off, so opening a share window cannot earn credits", async () => {
+    await expect(
+      caller(1).referral.awardSocialShare({ platform: "twitter" })
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  });
+});

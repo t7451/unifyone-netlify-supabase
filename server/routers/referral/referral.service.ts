@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import crypto from "crypto";
 import { creditTransactions } from "../../../drizzle/schema";
 import * as repo from "./referral.repo";
@@ -128,28 +129,22 @@ export async function recordSignup(
   return { success: true };
 }
 
+/**
+ * Share rewards are switched off. Opening a share window cannot be verified as
+ * a published post, so awarding credits for it could be farmed by repeating the
+ * call. Bring this back only with a way to confirm the post exists.
+ */
 export async function awardSocialShare(
-  userId: number,
-  input: {
+  _userId: number,
+  _input: {
     platform: "twitter" | "instagram" | "linkedin" | "facebook" | "tiktok";
     postId?: number;
   }
-) {
-  const db = await repo.requireDb();
-  const key = `social_share_${input.platform}` as keyof typeof CREDIT_AWARDS;
-  const amount = CREDIT_AWARDS[key] ?? 50;
-
-  await awardCredits(
-    db,
-    userId,
-    amount,
-    "social_share",
-    `Shared on ${input.platform} — ${amount} credits earned`,
-    undefined,
-    input.postId
-  );
-
-  return { creditsAwarded: amount };
+): Promise<{ creditsAwarded: number }> {
+  throw new TRPCError({
+    code: "PRECONDITION_FAILED",
+    message: "Share rewards are paused. Referral signups still earn credits.",
+  });
 }
 
 export async function getBalance(userId: number) {

@@ -42,10 +42,6 @@ const CREDIT_RATES = [
     credits: 2000,
     note: "Per conversion",
   },
-  { action: "Share on Twitter / X", credits: 50, note: "Per post published" },
-  { action: "Share on Instagram", credits: 60, note: "Per post published" },
-  { action: "Share on LinkedIn", credits: 75, note: "Per post published" },
-  { action: "Share on Facebook", credits: 50, note: "Per post published" },
 ];
 
 const SHARE_TEMPLATES = [
@@ -86,21 +82,10 @@ const SHARE_TEMPLATES = [
 export default function Referrals() {
   const { user } = useAuth();
 
-  const {
-    data: stats,
-    isLoading: statsLoading,
-    refetch: refetchStats,
-  } = trpc.referral.getStats.useQuery();
+  const { data: stats, isLoading: statsLoading } =
+    trpc.referral.getStats.useQuery();
   const { data: transactions } = trpc.referral.getTransactions.useQuery({
     limit: 20,
-  });
-
-  const awardShare = trpc.referral.awardSocialShare.useMutation({
-    onSuccess: data => {
-      refetchStats();
-      toast.success(`+${data.creditsAwarded} credits earned!`);
-    },
-    onError: e => toast.error(e.message),
   });
 
   const referralUrl = stats?.referralCode
@@ -124,8 +109,6 @@ export default function Referrals() {
     const shareUrl = urls[platform];
     if (shareUrl) {
       window.open(shareUrl, "_blank", "width=600,height=400");
-      // Award credits after opening share dialog
-      awardShare.mutate({ platform: platform as any });
     }
   };
 
@@ -139,7 +122,7 @@ export default function Referrals() {
           <Gift className="h-6 w-6 text-violet-400" /> Promote & Earn
         </h1>
         <p className="text-gray-400 text-sm mt-1">
-          Share UnifyOne and earn credits
+          Share your link and earn credits when people sign up
         </p>
       </div>
 
@@ -338,13 +321,12 @@ export default function Referrals() {
                           className="text-xs h-7 flex-1 border-pink-400/30 text-pink-400 hover:bg-pink-400/10"
                           onClick={() => {
                             navigator.clipboard.writeText(text);
-                            awardShare.mutate({ platform: "instagram" });
                             toast.success(
-                              "Caption copied! Paste it in your Instagram app. +60 credits earned."
+                              "Caption copied! Paste it in your Instagram app."
                             );
                           }}
                         >
-                          <Copy className="h-3 w-3 mr-1" /> Copy & Earn
+                          <Copy className="h-3 w-3 mr-1" /> Copy caption
                         </Button>
                       )}
                     </div>
