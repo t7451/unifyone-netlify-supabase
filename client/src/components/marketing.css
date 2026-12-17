@@ -1353,6 +1353,152 @@
   text-decoration: underline;
   text-underline-offset: 5px;
 }
+.work-pay-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  margin-bottom: clamp(28px, 4vw, 48px);
+  scroll-margin-top: 96px;
+  border: 1px solid #424a4d;
+  border-radius: 8px;
+  background: #1c2022;
+}
+.work-pay-inputs,
+.work-pay-result {
+  min-width: 0;
+  padding: clamp(18px, 3.5vw, 42px);
+}
+.marketing-page .work-pay-preview h2,
+.marketing-page.work-front .work-pay-preview h2 {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+.work-pay-inputs > p,
+.work-pay-result > p {
+  color: #c6cbc8;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.work-pay-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+.work-pay-fields label {
+  display: grid;
+  align-content: end;
+  gap: 7px;
+  color: #f4f2ed;
+  font-size: 12px;
+  font-weight: 600;
+}
+.work-pay-fields input {
+  min-height: 44px;
+  border-color: #50585b;
+  background: #111416;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.work-pay-fields input[aria-invalid="true"] {
+  border-color: #ff9587;
+}
+.work-pay-inputs .work-pay-hint {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.work-pay-actions {
+  margin-top: 7px;
+}
+.work-pay-actions button,
+.work-tool-clear {
+  min-height: 44px;
+  cursor: pointer;
+  color: #e4e5df;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.work-tool-clear {
+  margin-top: 8px;
+}
+.work-pay-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border-left: 1px solid #424a4d;
+  background: #111416;
+  border-radius: 0 7px 7px 0;
+}
+.work-pay-result > p {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.work-pay-result output {
+  display: block;
+  margin-block: 15px;
+  color: #c6cbc8;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.work-pay-result output strong {
+  color: #f39450;
+  font-size: clamp(29px, 4.6vw, 58px);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+.work-pay-result output small {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.work-pay-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: auto;
+  cursor: pointer;
+  color: #f39450;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.work-pay-continue svg {
+  flex-shrink: 0;
+}
+.work-pay-continue:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 700px) {
+  .work-pay-preview {
+    grid-template-columns: minmax(0, 1fr);
+    scroll-margin-top: 82px;
+  }
+  .work-pay-result {
+    border-top: 1px solid #424a4d;
+    border-left: 0;
+    border-radius: 0 0 7px 7px;
+  }
+}
+.marketing-page-heading.work-tools-intro {
+  padding-bottom: clamp(24px, 3vw, 36px);
+}
+.work-tools-intro h1 {
+  margin-top: 0;
+}
+.work-tools-intro > .marketing-text-link {
+  min-height: 44px;
+  margin-top: 12px;
+}
+#browse-tools {
+  scroll-margin-top: 96px;
+}
 .work-product-shot {
   margin: 0;
   position: relative;

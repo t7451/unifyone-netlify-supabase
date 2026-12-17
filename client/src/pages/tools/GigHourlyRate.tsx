@@ -17,6 +17,11 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { SITE_URL } from "@/lib/siteConfig";
 import {
+  parseWorkAmount as numberFrom,
+  readWorkPayDraft,
+  WORK_INPUT_MAXIMUM,
+} from "@/lib/workProfitForm";
+import {
   calculateWorkProfit,
   DEFAULT_PROFIT_SETTINGS,
   type ProfitSettings,
@@ -51,17 +56,10 @@ const startingSettings = (): SettingsForm => ({
   taxReservePercent: String(DEFAULT_PROFIT_SETTINGS.taxReservePercent),
   targetHourly: String(DEFAULT_PROFIT_SETTINGS.targetHourly),
 });
-function numberFrom(value: string, maximum = 1_000_000_000) {
-  if (!value.trim()) return null;
-  const number = Number(value);
-  return Number.isFinite(number) && number >= 0 && number <= maximum
-    ? number
-    : null;
-}
 function workFrom(row: Row): WorkTotals | null {
   const earnings = numberFrom(row.earnings);
-  const hours = numberFrom(row.hours, 1_000_000);
-  const miles = numberFrom(row.miles, 10_000_000);
+  const hours = numberFrom(row.hours, WORK_INPUT_MAXIMUM.hours);
+  const miles = numberFrom(row.miles, WORK_INPUT_MAXIMUM.miles);
   const otherCosts = numberFrom(row.otherCosts);
   return earnings !== null &&
     hours !== null &&
@@ -72,10 +70,10 @@ function workFrom(row: Row): WorkTotals | null {
     : null;
 }
 const rowFields = [
-  { key: "earnings", label: "Total earnings ($)", max: 1_000_000_000 },
-  { key: "hours", label: "Total work hours", max: 1_000_000 },
-  { key: "miles", label: "Business miles", max: 10_000_000 },
-  { key: "otherCosts", label: "Other costs ($)", max: 1_000_000_000 },
+  { key: "earnings", label: "Total earnings ($)" },
+  { key: "hours", label: "Total work hours" },
+  { key: "miles", label: "Business miles" },
+  { key: "otherCosts", label: "Other costs ($)" },
 ] as const;
 const assumptionFields = [
   {
@@ -165,11 +163,32 @@ const jsonLd = [
 ];
 
 export default function GigHourlyRate() {
-  const [rows, setRows] = useState<Row[]>([blankRow(1)]);
+  const [preview] = useState(() =>
+    readWorkPayDraft(
+      typeof window === "undefined" ? null : window.history.state
+    )
+  );
+  const [rows, setRows] = useState<Row[]>(() => [
+    preview
+      ? {
+          ...blankRow(1),
+          name: preview.example ? "Example shift" : "",
+          earnings: preview.earnings,
+          hours: preview.hours,
+          otherCosts: preview.otherCosts,
+        }
+      : blankRow(1),
+  ]);
   const [nextId, setNextId] = useState(2);
-  const [form, setForm] = useState(startingSettings);
-  const [example, setExample] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [form, setForm] = useState(() =>
+    preview
+      ? { ...startingSettings(), taxReservePercent: "0" }
+      : startingSettings()
+  );
+  const [example, setExample] = useState(preview?.example ?? false);
+  const [notice, setNotice] = useState(
+    preview ? "Figures carried over. Add an income source to compare jobs." : ""
+  );
   const settings = useMemo(() => {
     const parsed = {
       costPerMile: numberFrom(form.costPerMile, 1000),
@@ -451,7 +470,8 @@ export default function GigHourlyRate() {
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-4">
-                    {rowFields.map(({ key, label, max }) => {
+                    {rowFields.map(({ key, label }) => {
+                      const max = WORK_INPUT_MAXIMUM[key];
                       const invalid =
                         row[key] !== "" &&
                         (numberFrom(row[key], max) === null ||

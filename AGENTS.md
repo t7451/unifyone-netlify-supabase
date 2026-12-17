@@ -170,6 +170,15 @@ pnpm 10.34.5 patch bump from #457 was not applied; redo it through the gate.
 - The tax math has not been reviewed by a tax professional.
 - Whether production database tables match `drizzle/schema.ts`.
 
+## Public tools branch (2026-12-17)
+
+- The homepage and `/tools` share a quick pay calculator for payout, work
+  hours, and costs. It uses the work profit model with a zero tax reserve.
+- The full hourly rate calculator can open with those figures and a zero
+  reserve that the visitor can change. The handoff holds amounts in memory
+  during navigation. Only a reference goes into browser history.
+- Category filters and text search work together across the nine public tools.
+
 ## When you finish
 
 Update this file: remove what is done, date what you add, and keep claims to what
