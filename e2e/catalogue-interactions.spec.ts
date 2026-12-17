@@ -52,6 +52,18 @@ test("tool search covers descriptions and audiences and resets focus with Escape
   await page.getByRole("button", { name: "Clear search", exact: true }).click();
   await expect(search).toBeFocused();
   await expect(library.getByRole("status")).toHaveText("9 tools of 9");
+
+  const taxes = library.getByRole("button", { name: "Taxes & mileage" });
+  await taxes.press("Enter");
+  await expect(taxes).toHaveAttribute("aria-pressed", "true");
+  await expect(library.getByRole("status")).toHaveText("4 tools of 9");
+  await search.fill("quarterly");
+  await expect(library.getByRole("status")).toHaveText("1 tool of 9");
+  await search.press("Escape");
+  await expect(library.getByRole("status")).toHaveText("4 tools of 9");
+  await library.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toBeFocused();
+  await expect(library.getByRole("status")).toHaveText("9 tools of 9");
 });
 
 test("guide category buttons combine with search and reset all active filters on mobile", async ({

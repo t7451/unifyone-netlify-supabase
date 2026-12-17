@@ -3,6 +3,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import PageHead from "@/components/PageHead";
 import PublicLayout from "@/components/PublicLayout";
 import MarketingFaq from "@/components/MarketingFaq";
+import WorkPayPreview from "@/components/WorkPayPreview";
 import { getSignupUrl } from "@/const";
 import {
   HOME_TITLE,
@@ -94,12 +95,13 @@ export default function Home() {
                 <Check size={15} aria-hidden="true" /> Free plan. No credit card
                 to start.
               </p>
-              <Link href="/tools/gig-hourly-rate" className="work-quiet-link">
-                Just checking a number? Try the calculator{" "}
-                <ArrowRight size={16} aria-hidden="true" />
-              </Link>
+              <a href="#work-pay-preview" className="work-quiet-link">
+                Try the pay calculator{" "}
+                <ArrowDown size={16} aria-hidden="true" />
+              </a>
             </div>
           </div>
+          <WorkPayPreview />
           <figure className="work-product-shot">
             <div className="work-shot-label">
               <span>
@@ -115,7 +117,7 @@ export default function Home() {
               alt="UnifyOne Work insights showing recorded earnings, estimated costs, hourly return and source comparisons for an example workspace."
               width="1360"
               height="920"
-              fetchPriority="high"
+              loading="lazy"
             />
             <figcaption>
               Actual product screen, sample records. Costs and reserve
