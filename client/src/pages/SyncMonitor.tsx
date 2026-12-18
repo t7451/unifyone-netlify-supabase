@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -139,6 +140,15 @@ export default function SyncMonitor() {
   const storeHealth = healthQuery.data;
   const auditLog = auditQuery.data;
   const eventStats = stats?.total ? stats : undefined;
+  const syncProducts = trpc.shopifyStores.syncNow.useMutation({
+    onSuccess: result => {
+      toast.success(`Synced ${result.imported} Shopify products`);
+    },
+    onError: error => toast.error(error.message),
+    onSettled: async () => {
+      await Promise.all(sections.map(({ query }) => query.refetch()));
+    },
+  });
 
   const kpiCards = [
     {
@@ -463,6 +473,17 @@ export default function SyncMonitor() {
                             ? `⚠ ${store.recentErrors} errors`
                             : `✗ ${store.recentErrors} errors`}
                     </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={syncProducts.isPending}
+                      onClick={() => syncProducts.mutate({ storeId: store.id })}
+                    >
+                      {syncProducts.isPending &&
+                      syncProducts.variables?.storeId === store.id
+                        ? "Syncing…"
+                        : "Sync products"}
+                    </Button>
                   </div>
                 </div>
               ))}

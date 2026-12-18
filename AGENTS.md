@@ -187,6 +187,12 @@ pnpm 10.34.5 patch bump from #457 was not applied; redo it through the gate.
 - Square and PayPal keep processed webhook receipts intact when providers retry
   delivery. The owner and callback rehearsal uses disposable accounts and a local
   database. Provider sandbox sign-off still requires test accounts and credentials.
+- Shopify OAuth stores encrypted expiring offline credentials. Sync Monitor
+  imports the connected store's products and records the result. The development
+  store test covered OAuth, a refreshed token and a repeat import without duplicates.
+- Stripe subscription periods come from the billing item on current API payloads.
+  The Stripe test sandbox covered monthly checkout, paid renewal, declined renewal
+  and cancellation through signed webhook delivery.
 
 ## When you finish
 

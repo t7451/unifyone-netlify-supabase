@@ -3,10 +3,15 @@
  * NEVER return the result of this to a client.
  * Falls back to legacy plaintext column for pre-encryption stores.
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../db";
 import { shopifyStores } from "../../drizzle/schema";
-import { decryptToken } from "./shopifyTokenCrypto";
+import { decryptToken, encryptToken } from "./shopifyTokenCrypto";
+import {
+  parseShopifyOfflineToken,
+  requestShopifyOfflineToken,
+  serializeShopifyOfflineToken,
+} from "./shopifyOfflineToken";
 
 export type ShopifyStoreToken = {
   id: number;
@@ -27,7 +32,7 @@ export async function getStoreToken(
     .from(shopifyStores)
     .where(eq(shopifyStores.id, storeId))
     .limit(1);
-  if (!rows.length) return null;
+  if (!rows.length || rows[0].status !== "active") return null;
   const row = rows[0];
 
   let plaintext: string | null = null;
@@ -35,12 +40,43 @@ export async function getStoreToken(
     plaintext = decryptToken(row.accessTokenEnc, row.tokenCipherVersion ?? 1);
   else if (row.accessToken) plaintext = row.accessToken;
   if (!plaintext) return null;
+  const offline = parseShopifyOfflineToken(plaintext);
+  let accessToken = offline?.accessToken ?? plaintext;
+  let scopes = row.scopes;
+  if (offline && offline.expiresAt <= Date.now() + 60_000) {
+    if (offline.refreshExpiresAt <= Date.now()) {
+      throw new Error("Shopify authorization expired. Reconnect the store.");
+    }
+    const replacement = await requestShopifyOfflineToken(row.shopDomain, {
+      refreshToken: offline.refreshToken,
+    });
+    const encrypted = encryptToken(serializeShopifyOfflineToken(replacement));
+    const [updated] = await db
+      .update(shopifyStores)
+      .set({
+        accessToken: null,
+        accessTokenEnc: encrypted.ciphertext,
+        tokenCipherVersion: encrypted.version,
+        scopes: replacement.scope,
+      })
+      .where(
+        and(
+          eq(shopifyStores.id, storeId),
+          eq(shopifyStores.status, "active"),
+          eq(shopifyStores.accessTokenEnc, row.accessTokenEnc!)
+        )
+      )
+      .returning({ id: shopifyStores.id });
+    if (!updated) return getStoreToken(storeId);
+    accessToken = replacement.accessToken;
+    scopes = replacement.scope;
+  }
 
   return {
     id: row.id,
     shopDomain: row.shopDomain,
-    accessToken: plaintext,
-    scopes: row.scopes,
+    accessToken,
+    scopes,
     tenantId: row.tenantId,
     userId: row.userId,
   };
