@@ -12,37 +12,6 @@
 import { TRPCError } from "@trpc/server";
 import { integrationsRepo } from "./integrations.repo";
 
-/** Stripe: create a checkout session for a subscription. */
-export async function stripeCreateCheckout(
-  tenantId: number,
-  input: { planSlug: string; billingCycle: "monthly" | "yearly" }
-) {
-  const tenant = await integrationsRepo.getTenantById(tenantId);
-  if (!tenant) throw new TRPCError({ code: "NOT_FOUND" });
-
-  // In production, use Stripe SDK here. For now, return a mock URL.
-  // const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-  // const session = await stripe.checkout.sessions.create({...});
-  return {
-    url: `https://checkout.stripe.com/pay/mock_${input.planSlug}_${input.billingCycle}`,
-    sessionId: `cs_mock_${Date.now()}`,
-  };
-}
-
-/** Stripe: get the customer portal URL. */
-export async function stripePortal(tenantId: number) {
-  const tenant = await integrationsRepo.getTenantById(tenantId);
-  if (!tenant?.stripeCustomerId) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "No Stripe subscription found.",
-    });
-  }
-  return {
-    url: `https://billing.stripe.com/p/login/mock_${tenant.stripeCustomerId}`,
-  };
-}
-
 /** Shopify: connect a store (validates the token live before persisting). */
 export async function shopifyConnect(
   tenantId: number,

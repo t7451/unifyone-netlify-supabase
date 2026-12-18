@@ -170,6 +170,30 @@ pnpm 10.34.5 patch bump from #457 was not applied; redo it through the gate.
 - The tax math has not been reviewed by a tax professional.
 - Whether production database tables match `drizzle/schema.ts`.
 
+## Workspace operations branch (2026-12-17)
+
+- The shared tool finder uses the active product's navigation. Workspace
+  labels use the tenant ID from the current session.
+- Commerce, Sync Monitor, Developer Hub and Master Control distinguish
+  failed reads from completed checks. Sync Monitor refreshes all sections,
+  and owner metrics, audit entries and past-due workspaces come from the
+  owner snapshot.
+- Keep the developer reference aligned with the application router. Authenticated
+  billing requests use configured app origins, and legacy Stripe procedures
+  direct callers to the subscription router.
+- The Master Control matrix reads stored flags for the selected workspace and
+  reloads the owner snapshot after a save. An all-workspace save writes to the
+  existing workspaces.
+- Square and PayPal keep processed webhook receipts intact when providers retry
+  delivery. The owner and callback rehearsal uses disposable accounts and a local
+  database. Provider sandbox sign-off still requires test accounts and credentials.
+- Shopify OAuth stores encrypted expiring offline credentials. Sync Monitor
+  imports the connected store's products and records the result. The development
+  store test covered OAuth, a refreshed token and a repeat import without duplicates.
+- Stripe subscription periods come from the billing item on current API payloads.
+  The Stripe test sandbox covered monthly checkout, paid renewal, declined renewal
+  and cancellation through signed webhook delivery.
+
 ## When you finish
 
 Update this file: remove what is done, date what you add, and keep claims to what

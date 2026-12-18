@@ -5,7 +5,7 @@
  * and Drizzle tables; relocated verbatim from server/square.ts (no behavior
  * change). All tenant-scoped writes preserve their original filters.
  */
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import { COOKIE_NAME } from "@shared/const";
 import { sdk } from "../../_core/sdk";
 import { logger } from "../../_core/logger";
@@ -137,6 +137,8 @@ export async function recordSquareWebhookEvent(
       })
       .onConflictDoUpdate({
         target: squareWebhookEvents.eventId,
+        // A retry must leave the completed receipt visible to the handler.
+        setWhere: ne(squareWebhookEvents.status, "processed"),
         set: {
           status,
           errorMessage: errorMessage ?? null,

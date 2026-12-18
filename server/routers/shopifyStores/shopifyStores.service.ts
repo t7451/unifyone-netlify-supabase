@@ -5,12 +5,12 @@ import {
   selectStoreOwnershipWithDomain,
   selectStoreScopes,
   setStoreStatus,
-  setStoreLastSyncAt,
   linkStoreToUser,
   shopifyStores,
   eq,
   and,
 } from "./shopifyStores.repo";
+import { importShopifyProducts } from "../../shopifyProductSync";
 
 /**
  * Use-case layer for Shopify store management. Holds the ownership /
@@ -56,7 +56,12 @@ export async function getStore(user: CallerCtx, storeId: number) {
   const stores = await selectStoreFull(whereClause);
   if (!stores.length) throw new Error("Store not found");
   // Never return the access token to the client
-  const { accessToken: _token, ...safe } = stores[0];
+  const {
+    accessToken: _token,
+    accessTokenEnc: _encrypted,
+    tokenCipherVersion: _version,
+    ...safe
+  } = stores[0];
   return safe;
 }
 
@@ -107,10 +112,12 @@ export async function removeStore(user: CallerCtx, storeId: number) {
 export async function syncNow(user: CallerCtx, storeId: number) {
   const stores = await selectStoreOwnershipWithDomain(storeId);
   if (!stores.length) throw new Error("Store not found");
-  const isAdmin = assertCanMutate(user, stores[0]);
-  // Atomic update: include userId in WHERE to prevent TOCTOU cross-tenant writes
-  await setStoreLastSyncAt(mutateWhere(user, storeId, isAdmin), new Date());
-  return { success: true, syncedAt: new Date().toISOString() };
+  const store = stores[0];
+  assertCanMutate(user, store);
+  if (store.status !== "active" || store.tenantId === null) {
+    throw new Error("Connect the Shopify store to a workspace before syncing.");
+  }
+  return importShopifyProducts(storeId, store.tenantId);
 }
 
 export async function getScopes(user: CallerCtx, storeId: number) {

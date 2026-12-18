@@ -20,10 +20,13 @@ import {
   isValidShopDomain,
 } from "./_core/shopifyHmac";
 import { encryptToken } from "./_core/shopifyTokenCrypto";
+import {
+  requestShopifyOfflineToken,
+  serializeShopifyOfflineToken,
+} from "./_core/shopifyOfflineToken";
 import { sdk } from "./_core/sdk";
 
 const SHOPIFY_API_KEY = process.env.SHOPIFY_API_KEY || "";
-const SHOPIFY_API_SECRET = process.env.SHOPIFY_API_SECRET || "";
 const REQUIRED_SCOPES = [
   "read_products",
   "write_products",
@@ -102,23 +105,6 @@ async function consumeOauthState(
     .delete(shopifyOauthStates)
     .where(eq(shopifyOauthStates.state, state));
   return { userId: rows[0].userId, tenantId: rows[0].tenantId };
-}
-
-async function exchangeCodeForToken(
-  shop: string,
-  code: string
-): Promise<{ access_token: string; scope: string }> {
-  const r = await fetch(`https://${shop}/admin/oauth/access_token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      client_id: SHOPIFY_API_KEY,
-      client_secret: SHOPIFY_API_SECRET,
-      code,
-    }),
-  });
-  if (!r.ok) throw new Error(`Token exchange failed: ${await r.text()}`);
-  return (await r.json()) as { access_token: string; scope: string };
 }
 
 async function fetchShopProfile(shop: string, accessToken: string) {
@@ -403,14 +389,11 @@ export function registerShopifyRoutes(app: Express) {
       if (!shop || !code) return res.status(400).send("Missing shop or code");
 
       try {
-        const tokenData = await exchangeCodeForToken(shop, code);
-        const shopProfile = await fetchShopProfile(
-          shop,
-          tokenData.access_token
-        );
+        const tokenData = await requestShopifyOfflineToken(shop, { code });
+        const shopProfile = await fetchShopProfile(shop, tokenData.accessToken);
         await upsertStore({
           shopDomain: shop,
-          accessToken: tokenData.access_token,
+          accessToken: serializeShopifyOfflineToken(tokenData),
           scopes: tokenData.scope,
           shopProfile,
           userId,
@@ -705,11 +688,11 @@ export async function registerShopifyFetchRoutes(
       return new Response("Missing shop or code", { status: 400 });
 
     try {
-      const tokenData = await exchangeCodeForToken(shop, code);
-      const shopProfile = await fetchShopProfile(shop, tokenData.access_token);
+      const tokenData = await requestShopifyOfflineToken(shop, { code });
+      const shopProfile = await fetchShopProfile(shop, tokenData.accessToken);
       await upsertStore({
         shopDomain: shop,
-        accessToken: tokenData.access_token,
+        accessToken: serializeShopifyOfflineToken(tokenData),
         scopes: tokenData.scope,
         shopProfile,
         userId,

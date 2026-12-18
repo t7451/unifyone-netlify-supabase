@@ -245,12 +245,16 @@ export async function syncSubscription(sub: Stripe.Subscription) {
   if (!db) return;
 
   const status = mapSubStatus(sub.status);
-  // current_period_end exists on the subscription object at runtime but
-  // may not be in the type definition for all API versions — cast via unknown.
+  // Newer Stripe API versions report the billing period on the subscription item.
   const subRecord = sub as unknown as Record<string, unknown>;
+  const item = sub.items.data[0];
+  const periodEndSeconds =
+    item?.current_period_end ?? subRecord.current_period_end;
+  const periodStartSeconds =
+    item?.current_period_start ?? subRecord.current_period_start;
   const periodEnd =
-    typeof subRecord.current_period_end === "number"
-      ? new Date(subRecord.current_period_end * 1000)
+    typeof periodEndSeconds === "number"
+      ? new Date(periodEndSeconds * 1000)
       : null;
 
   // Try to find matching plan by Stripe price ID
@@ -331,8 +335,8 @@ export async function syncSubscription(sub: Stripe.Subscription) {
           quantity: sub.items.data[0]?.quantity ?? 1,
           cancel_at_period_end: sub.cancel_at_period_end,
           current_period_start:
-            typeof subRecord.current_period_start === "number"
-              ? new Date(subRecord.current_period_start * 1000).toISOString()
+            typeof periodStartSeconds === "number"
+              ? new Date(periodStartSeconds * 1000).toISOString()
               : new Date().toISOString(),
           current_period_end:
             periodEnd?.toISOString() || new Date().toISOString(),

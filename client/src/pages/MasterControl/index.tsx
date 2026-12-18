@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -33,7 +32,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   AlertTriangle,
   ArrowRight,
-  Ban,
   Bot,
   CheckCircle2,
   Copy,
@@ -42,7 +40,6 @@ import {
   Download,
   ExternalLink,
   FileJson,
-  Flag,
   Gift,
   KeyRound,
   Loader2,
@@ -76,6 +73,7 @@ import {
   healthForTenant,
 } from "./MasterControl.utils";
 import { useMasterControl } from "./useMasterControl";
+import { FeatureFlagMatrix } from "./FeatureFlagMatrix";
 
 export default function MasterControl() {
   const {
@@ -115,9 +113,7 @@ export default function MasterControl() {
     form,
     planById,
     filteredTenants,
-    featureRows,
     metrics,
-    isLoading,
     account,
     canUse,
     needsClaim,
@@ -127,17 +123,18 @@ export default function MasterControl() {
     exportTenantsCsv,
     runKaiCommand,
   } = useMasterControl();
+  const auditEntries = snapshot.data?.observability?.auditLogSummary ?? [];
+  const pastDue = snapshot.data?.billing?.failedPaymentQueue ?? [];
+  const annualRunRate = snapshot.data?.billing?.revenueForecast?.annualRunRate;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <Badge className="bg-amber-500/15 text-amber-400 border border-amber-500/25">
               Owner Only
             </Badge>
-            <Badge variant="outline">No-code platform control</Badge>
-            <Badge variant="outline">MCP UX</Badge>
           </div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Crown className="h-6 w-6 text-amber-400" /> Master Control Plane
@@ -152,10 +149,11 @@ export default function MasterControl() {
             variant="outline"
             onClick={() => {
               void status.refetch();
-              void snapshot.refetch();
+              if (canUse) void snapshot.refetch();
             }}
+            disabled={status.isFetching || snapshot.isFetching}
           >
-            <RefreshCw className="h-4 w-4" /> Refresh
+            <RefreshCw className="h-4 w-4" /> Refresh owner controls
           </Button>
           <Button asChild>
             <Link href="/developer">
@@ -180,6 +178,13 @@ export default function MasterControl() {
             {status.isLoading ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> Checking account
+              </div>
+            ) : status.isError ? (
+              <div role="alert" className="space-y-2 text-sm">
+                <p>Owner access could not be verified.</p>
+                <Button variant="outline" onClick={() => void status.refetch()}>
+                  Retry owner access
+                </Button>
               </div>
             ) : (
               <>
@@ -249,23 +254,31 @@ export default function MasterControl() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {modules.map(module => (
-                <Button
-                  key={module.path}
-                  asChild
-                  variant="outline"
-                  className="justify-between"
-                >
-                  <Link href={module.path}>
-                    {module.label} <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              ))}
-              {!modules.length && (
+              {canUse &&
+                snapshot.isSuccess &&
+                modules.map(module => (
+                  <Button
+                    key={module.path}
+                    asChild
+                    variant="outline"
+                    className="justify-between"
+                  >
+                    <Link href={module.path}>
+                      {module.label} <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                ))}
+              {(!canUse || !snapshot.isSuccess || !modules.length) && (
                 <p className="text-sm text-muted-foreground">
-                  {canUse
-                    ? "Loading modules..."
-                    : "Unlock Master Control to see modules."}
+                  {status.isError
+                    ? "Modules appear after owner access is verified."
+                    : !canUse
+                      ? "Modules are available to the platform owner."
+                      : snapshot.isError
+                        ? "Modules could not be loaded."
+                        : snapshot.isLoading
+                          ? "Loading modules…"
+                          : "No control modules reported."}
                 </p>
               )}
             </div>
@@ -273,33 +286,51 @@ export default function MasterControl() {
         </Card>
       </div>
 
-      {canUse && (
+      {canUse && snapshot.isError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 p-4"
+        >
+          <p className="mb-3">The owner dashboard data could not be loaded.</p>
+          <Button variant="outline" onClick={() => void snapshot.refetch()}>
+            Retry owner dashboard
+          </Button>
+        </div>
+      )}
+
+      {canUse && snapshot.isLoading && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading owner dashboard…
+        </p>
+      )}
+
+      {canUse && snapshot.isSuccess && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
             <MetricCard
               label="Active tenants"
-              value={metrics.activeTenants}
+              value={metrics.activeTenants ?? "—"}
               helper={`${tenants.length} total`}
             />
             <MetricCard
-              label="MRR"
-              value={formatCurrency(metrics.mrr)}
-              helper="Plan + tenant snapshot"
+              label="Plan-based MRR"
+              value={metrics.mrr == null ? "—" : formatCurrency(metrics.mrr)}
+              helper="Estimate from the billing snapshot"
             />
             <MetricCard
-              label="Kai queries/day"
-              value={metrics.kaiQueries}
-              helper="Governed usage"
+              label="Recorded Kai requests"
+              value={metrics.kaiQueries ?? "—"}
+              helper="Usage in the snapshot"
             />
             <MetricCard
-              label="Error rate"
-              value={`${metrics.errorRate}%`}
-              helper="Last 24h"
+              label="Failed webhooks"
+              value={metrics.failedWebhooks ?? "—"}
+              helper="Last 30 days"
             />
             <MetricCard
-              label="Integration health"
-              value={`${metrics.integrationHealth}%`}
-              helper="Payments + webhooks"
+              label="Active users"
+              value={metrics.activeUsers ?? "—"}
+              helper="Signed in during the last 30 days"
             />
           </div>
 
@@ -353,7 +384,7 @@ export default function MasterControl() {
                           <TableHead>Last activity</TableHead>
                           <TableHead>Shopify</TableHead>
                           <TableHead>Kai / Gigs</TableHead>
-                          <TableHead>Health</TableHead>
+                          <TableHead>Risk score</TableHead>
                           <TableHead>Actions</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -473,14 +504,18 @@ export default function MasterControl() {
                                 <div className="min-w-28 space-y-1">
                                   <div className="flex items-center justify-between text-xs">
                                     <span>{health.label}</span>
-                                    <span>{health.score}%</span>
+                                    {health.score != null && (
+                                      <span>{health.score}%</span>
+                                    )}
                                   </div>
-                                  <div className="h-2 rounded-full bg-muted">
-                                    <div
-                                      className={`h-2 rounded-full ${health.className}`}
-                                      style={{ width: `${health.score}%` }}
-                                    />
-                                  </div>
+                                  {health.score != null && (
+                                    <div className="h-2 rounded-full bg-muted">
+                                      <div
+                                        className={`h-2 rounded-full ${health.className}`}
+                                        style={{ width: `${health.score}%` }}
+                                      />
+                                    </div>
+                                  )}
                                 </div>
                               </TableCell>
                               <TableCell>
@@ -692,122 +727,15 @@ export default function MasterControl() {
               </div>
             </TabsContent>
 
-            <TabsContent value="modules" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Flag className="h-4 w-4" /> Platform Modules & Feature
-                    Flags
-                  </CardTitle>
-                  <CardDescription>
-                    Matrix view for global defaults, tenant overrides, rollout
-                    percentage, and soft/hard enforcement.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Module</TableHead>
-                        <TableHead>Global Default</TableHead>
-                        <TableHead>Tenant Override</TableHead>
-                        <TableHead>Rollout %</TableHead>
-                        <TableHead>Soft / Hard Flag</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {featureRows.map(row => (
-                        <TableRow key={row.name}>
-                          <TableCell className="font-medium">
-                            {row.name}
-                          </TableCell>
-                          <TableCell>
-                            <Switch
-                              checked={row.globalDefault}
-                              disabled={updateFeatureFlags.isPending}
-                              aria-label={`${row.name} default`}
-                              onCheckedChange={checked =>
-                                updateFeatureFlags.mutate({
-                                  scope: "global",
-                                  flags: [
-                                    {
-                                      key: row.key,
-                                      enabled: checked,
-                                      rolloutPercent: row.rolloutPercent,
-                                      flagType: row.flagMode,
-                                    },
-                                  ],
-                                })
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={row.tenantOverride}
-                              disabled={updateFeatureFlags.isPending}
-                              onValueChange={value => {
-                                if (value !== "enabled" && value !== "disabled")
-                                  return;
-                                if (!selectedTenant) {
-                                  toast.error(
-                                    "Select a tenant before overriding a flag"
-                                  );
-                                  return;
-                                }
-                                updateFeatureFlags.mutate({
-                                  scope: "tenant",
-                                  tenantId: selectedTenant.id,
-                                  flags: [
-                                    {
-                                      key: row.key,
-                                      enabled: value === "enabled",
-                                      rolloutPercent: row.rolloutPercent,
-                                      flagType: row.flagMode,
-                                    },
-                                  ],
-                                });
-                              }}
-                            >
-                              <SelectTrigger className="w-40">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="inherit">inherit</SelectItem>
-                                <SelectItem value="enabled">enabled</SelectItem>
-                                <SelectItem value="disabled">
-                                  disabled
-                                </SelectItem>
-                                <SelectItem value="select tenant">
-                                  select tenant
-                                </SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>
-                            <div className="min-w-44 space-y-1">
-                              <Progress value={row.rolloutPercent} />
-                              <p className="text-xs text-muted-foreground">
-                                {row.rolloutPercent}% rollout
-                              </p>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={
-                                row.flagMode === "hard"
-                                  ? "destructive"
-                                  : "outline"
-                              }
-                            >
-                              {row.flagMode}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
+            <TabsContent value="modules">
+              <FeatureFlagMatrix
+                modules={modules}
+                workspaces={tenants}
+                selectedId={selectedTenantId}
+                onSelect={setSelectedTenantId}
+                pending={updateFeatureFlags.isPending}
+                save={updateFeatureFlags.mutateAsync}
+              />
             </TabsContent>
 
             <TabsContent value="ai" className="space-y-6">
@@ -962,8 +890,8 @@ export default function MasterControl() {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <ControlLine
-                      label="Queries/day"
-                      value={String(metrics.kaiQueries)}
+                      label="Recorded requests"
+                      value={String(metrics.kaiQueries ?? "—")}
                     />
                     <ControlLine
                       label="Credits used"
@@ -974,10 +902,6 @@ export default function MasterControl() {
                           0
                         )
                       )}
-                    />
-                    <ControlLine
-                      label="Anomaly status"
-                      value="No abuse pattern detected"
                     />
                   </CardContent>
                 </Card>
@@ -994,37 +918,53 @@ export default function MasterControl() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm">
-                    {[
-                      "Tenant status changed",
-                      "Feature rollout reviewed",
-                      "Impersonation intent requires reason",
-                    ].map(item => (
-                      <div key={item} className="rounded-lg border p-3">
-                        {item}
-                      </div>
-                    ))}
+                    {auditEntries.length ? (
+                      <ul className="space-y-2">
+                        {auditEntries.slice(0, 10).map(entry => (
+                          <li
+                            key={entry.id}
+                            className="rounded-lg border p-3 break-words"
+                          >
+                            <p className="font-medium">{entry.action}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {entry.entityType} ·{" "}
+                              {new Date(entry.createdAt).toLocaleString()}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        No audit entries in this snapshot.
+                      </p>
+                    )}
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader>
                     <CardTitle>Security Controls</CardTitle>
                     <CardDescription>
-                      Master claim safety, cooldowns, and revocation UX.
+                      Owner access and audit requirements.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm">
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-                      Revoking the master claim starts a cooldown window before
-                      another owner claim can be made.
-                    </div>
-                    <Button
-                      variant="destructive"
-                      onClick={() =>
-                        toast("Revocation requires backend confirmation")
+                    <ControlLine
+                      label="Impersonation"
+                      value={
+                        snapshot.data?.securityControls?.impersonationMode ===
+                        "intent-only"
+                          ? "Intent required"
+                          : "Unavailable"
                       }
-                    >
-                      <Ban className="h-4 w-4" /> Revoke Master Claim
-                    </Button>
+                    />
+                    <ControlLine
+                      label="Audit records"
+                      value={
+                        snapshot.data?.securityControls?.auditRequired
+                          ? "Required"
+                          : "Unavailable"
+                      }
+                    />
                   </CardContent>
                 </Card>
                 <Card>
@@ -1039,10 +979,10 @@ export default function MasterControl() {
                       variant="outline"
                       className="w-full"
                       onClick={exportTenantJson}
+                      disabled={!selectedTenant}
                     >
                       <FileJson className="h-4 w-4" /> Compliance JSON Export
                     </Button>
-                    <ControlLine label="Default retention" value="365 days" />
                     <ControlLine
                       label="Tenant override"
                       value={getString(
@@ -1073,76 +1013,66 @@ export default function MasterControl() {
                       value={form?.subscriptionStatus ?? "none"}
                     />
                     <ControlLine
-                      label="Failed payments"
-                      value={String(
-                        getNumber(
-                          snapshotRecord,
-                          ["failedPayments", "failedPaymentCount"],
-                          tenants.filter(
-                            tenant => tenant.subscriptionStatus === "past_due"
-                          ).length
-                        )
-                      )}
+                      label="Past-due workspaces"
+                      value={String(pastDue.length)}
                     />
-                    <Button
-                      variant="outline"
-                      onClick={() => toast("Failed payment queue opened")}
-                    >
-                      Open Queue
-                    </Button>
+                    {pastDue.length > 0 && (
+                      <details className="rounded-lg border p-3 text-sm">
+                        <summary className="cursor-pointer font-medium">
+                          View past-due workspaces
+                        </summary>
+                        <ul className="mt-2 space-y-2">
+                          {pastDue.map(tenant => (
+                            <li key={tenant.tenantId}>
+                              {tenant.name} · {tenant.planName ?? "No plan"}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader>
                     <CardTitle>Credits, Discounts & Upgrades</CardTitle>
                     <CardDescription>
-                      Stage commercial adjustments without leaving MCP.
+                      Open billing and discount management.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="grid gap-2">
                     <Button asChild variant="outline">
                       <Link href="/billing">
-                        <Gift className="h-4 w-4" /> Issue Credit
+                        <Gift className="h-4 w-4" /> Open Billing
                       </Link>
                     </Button>
                     <Button asChild variant="outline">
                       <Link href="/discounts">
-                        <Copy className="h-4 w-4" /> Apply Discount
-                      </Link>
-                    </Button>
-                    <Button asChild variant="outline">
-                      <Link href="/billing">
-                        <ArrowRight className="h-4 w-4" /> Prorated Upgrade
+                        <Copy className="h-4 w-4" /> Manage Discounts
                       </Link>
                     </Button>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Revenue Forecast</CardTitle>
+                    <CardTitle>Plan-Based Revenue</CardTitle>
                     <CardDescription>
-                      Simple forecast from current MRR and pipeline assumptions.
+                      Estimated recurring revenue from the subscription
+                      snapshot.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <ControlLine
                       label="Current MRR"
-                      value={formatCurrency(metrics.mrr)}
-                    />
-                    <ControlLine
-                      label="90-day forecast"
-                      value={formatCurrency(metrics.mrr * 1.18)}
-                    />
-                    <ControlLine
-                      label="White-label resale"
                       value={
-                        getBoolean(
-                          selectedTenant,
-                          ["whiteLabelEnabled", "resaleEnabled"],
-                          false
-                        )
-                          ? "enabled"
-                          : "available"
+                        metrics.mrr == null ? "—" : formatCurrency(metrics.mrr)
+                      }
+                    />
+                    <ControlLine
+                      label="Annual run rate"
+                      value={
+                        annualRunRate == null
+                          ? "—"
+                          : formatCurrency(annualRunRate)
                       }
                     />
                   </CardContent>
@@ -1219,12 +1149,6 @@ export default function MasterControl() {
               </Card>
             </TabsContent>
           </Tabs>
-
-          {isLoading && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading controls
-            </div>
-          )}
 
           <Card>
             <CardHeader>

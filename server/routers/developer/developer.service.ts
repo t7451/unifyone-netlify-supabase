@@ -12,6 +12,8 @@
 import { createHash, randomBytes } from "crypto";
 import { developerRepo } from "./developer.repo";
 
+const TRPC_PATH = "/api/trpc";
+
 /** Generate a secure API key with a readable prefix. */
 function generateApiKeyPair(): {
   rawKey: string;
@@ -105,7 +107,7 @@ export async function health(tenantId: number) {
   const tenant = await developerRepo.getTenantById(tenantId);
 
   const checks = {
-    database: true, // if we got here, DB is reachable
+    database: Boolean(tenant),
     stripe: !!process.env.STRIPE_SECRET_KEY,
     paypal: !!(
       process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET
@@ -138,7 +140,7 @@ export async function health(tenantId: number) {
  */
 export function endpointReference() {
   return {
-    baseUrl: "/trpc",
+    baseUrl: TRPC_PATH,
     auth: "Session cookie (JWT) required on all protected routes",
     namespaces: [
       {
@@ -266,14 +268,14 @@ export function endpointReference() {
         description: "n8n workflow automation",
         procedures: [
           {
-            name: "automation.list",
+            name: "automation.n8n.list",
             type: "query",
             description: "List automation workflows",
           },
           {
-            name: "automation.trigger",
+            name: "automation.n8n.test",
             type: "mutation",
-            description: "Manually trigger a workflow",
+            description: "Send a test request to a configured n8n workflow",
           },
         ],
       },
@@ -338,9 +340,9 @@ export function endpointReference() {
             description: "Update tenant name, slug, etc.",
           },
           {
-            name: "tenant.setup",
+            name: "tenant.create",
             type: "mutation",
-            description: "First-time tenant setup wizard",
+            description: "Create a workspace",
           },
           {
             name: "tenant.seedDemo",
@@ -390,9 +392,9 @@ export function endpointReference() {
             description: "List customers with search/filter",
           },
           {
-            name: "customers.get",
-            type: "query",
-            description: "Get a single customer profile",
+            name: "customers.create",
+            type: "mutation",
+            description: "Create a customer profile",
           },
           {
             name: "customers.update",
@@ -406,7 +408,7 @@ export function endpointReference() {
         description: "Team members and role-based access",
         procedures: [
           {
-            name: "team.list",
+            name: "team.listMembers",
             type: "query",
             description: "List team members",
           },
@@ -416,12 +418,12 @@ export function endpointReference() {
             description: "Send a team invite email",
           },
           {
-            name: "team.updateRole",
+            name: "team.updateMemberRole",
             type: "mutation",
             description: "Change a member's role",
           },
           {
-            name: "team.remove",
+            name: "team.removeMember",
             type: "mutation",
             description: "Remove a team member",
           },
@@ -641,7 +643,11 @@ export function endpointReference() {
 /** Return ready-to-use code snippets for common storefront integrations. */
 export async function codeSnippets(tenantId: number) {
   const tenant = await developerRepo.getTenantById(tenantId);
-  const baseUrl = process.env.APP_URL ?? "https://app.1commerce.online";
+  const baseUrl = (
+    process.env.PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    "https://1commerce.online"
+  ).replace(/\/+$/, "");
   const tenantSlug = tenant?.slug ?? "your-store";
 
   return [
@@ -650,16 +656,18 @@ export async function codeSnippets(tenantId: number) {
       title: "tRPC Client Setup",
       language: "typescript",
       description:
-        "Connect to the UnifyOne tRPC API from any TypeScript project",
+        "Call the API from an authenticated page in the UnifyOne repository",
       code: `import { createTRPCClient, httpBatchLink } from "@trpc/client";
-import type { AppRouter } from "@unifyone/server";
+import superjson from "superjson";
+import type { AppRouter } from "./server/routers";
 
 // Authentication uses session cookies (set automatically after login).
 // Ensure credentials: "include" is set so the cookie is sent with requests.
 const trpc = createTRPCClient<AppRouter>({
   links: [
     httpBatchLink({
-      url: "${baseUrl}/trpc",
+      url: "${TRPC_PATH}",
+      transformer: superjson,
       fetch: (url, options) =>
         fetch(url, { ...options, credentials: "include" }),
     }),
@@ -728,31 +736,14 @@ const lowStock = await trpc.mcp.callTool.mutate({
     },
     {
       id: "storefront-embed",
-      title: "Storefront Embed (React)",
+      title: "Open a plan checkout",
       language: "tsx",
-      description: "Embed the UnifyOne checkout in any React app",
-      code: `import { useState } from "react";
-
-export function StorefrontCheckout({ productId }: { productId: number }) {
-  const [loading, setLoading] = useState(false);
-
-  const handleCheckout = async () => {
-    setLoading(true);
-    const res = await fetch("${baseUrl}/trpc/integrations.stripeCreateCheckout", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ json: { planSlug: "pro", billingCycle: "monthly" } }),
-    });
-    const { result } = await res.json();
-    if (result?.data?.url) window.location.href = result.data.url;
-    setLoading(false);
-  };
-
+      description: "Send a customer to UnifyOne's subscription checkout",
+      code: `export function ProPlanLink() {
   return (
-    <button onClick={handleCheckout} disabled={loading}>
-      {loading ? "Redirecting…" : "Subscribe Now"}
-    </button>
+    <a href="${baseUrl}/checkout/plan?plan=pro&period=monthly">
+      View Pro plan checkout
+    </a>
   );
 }`,
     },
@@ -843,9 +834,8 @@ const customers = await trpc.customers.list.query({
   search: "john",
 });
 
-// Get a single customer with order history
-const customer = await trpc.customers.get.query({ id: 42 });
-console.log(customer.email, customer.orderCount);
+// Review the matching customer profiles before making changes
+console.log(customers.items);
 
 // Update a customer profile
 await trpc.customers.update.mutate({

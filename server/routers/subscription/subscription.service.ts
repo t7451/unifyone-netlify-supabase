@@ -9,7 +9,7 @@ import { createSquareCheckout } from "../../square";
 import {
   buildManualPaymentUrl,
   getAvailablePaymentProviders,
-  normalizeCheckoutOrigin,
+  trustedBillingOrigin,
   isPaymentProviderConfigured,
   type PaymentProvider,
 } from "../../paymentFallback";
@@ -119,11 +119,24 @@ export interface CreateCheckoutInput {
   allowFallback: boolean;
 }
 
+function resolveBillingOrigin(origin: string) {
+  try {
+    return trustedBillingOrigin(origin);
+  } catch (error) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message:
+        error instanceof Error ? error.message : "Invalid billing origin",
+    });
+  }
+}
+
 export async function createCheckout(
   user: SubscriptionUser,
   req: CreateExpressContextOptions["req"],
   input: CreateCheckoutInput
 ) {
+  const baseUrl = resolveBillingOrigin(input.origin);
   let resolvedPriceId = input.priceId;
   let fallbackAmount: number | undefined;
   let fallbackDescription: string | undefined;
@@ -149,16 +162,6 @@ export async function createCheckout(
   }
 
   const tenantId = user.tenantId;
-  let baseUrl: string;
-  try {
-    baseUrl = normalizeCheckoutOrigin(input.origin);
-  } catch (error) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message:
-        error instanceof Error ? error.message : "Invalid checkout origin",
-    });
-  }
   const cookieHeader = getCookieHeader(req) ?? "";
   const providerOrder = input.allowFallback
     ? getAvailablePaymentProviders(
@@ -199,6 +202,7 @@ export async function createCheckout(
       if (provider === "stripe") {
         const res = await fetch(`${baseUrl}/api/stripe/create-checkout`, {
           method: "POST",
+          redirect: "error",
           headers: {
             "Content-Type": "application/json",
             "User-Agent": "UnifyOne-tRPC/1.0 (+server-side)",
@@ -477,6 +481,7 @@ export async function createPortalSession(
   req: CreateExpressContextOptions["req"],
   input: { origin: string }
 ) {
+  const baseUrl = resolveBillingOrigin(input.origin);
   const tenantId = user.tenantId;
   if (!tenantId)
     throw new TRPCError({
@@ -490,15 +495,16 @@ export async function createPortalSession(
       message: "No Stripe customer found. Please subscribe first.",
     });
   }
-  const res = await fetch(`${input.origin}/api/stripe/customer-portal`, {
+  const res = await fetch(`${baseUrl}/api/stripe/customer-portal`, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       Cookie: getCookieHeader(req) ?? "",
     },
     body: JSON.stringify({
       customerId: tenant.stripeCustomerId,
-      origin: input.origin,
+      origin: baseUrl,
     }),
   });
   if (!res.ok)

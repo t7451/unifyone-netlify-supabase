@@ -17,7 +17,7 @@ const requireTenant = (tenantId: number | null | undefined) => {
 };
 
 export const integrationsRouter = router({
-  // Stripe: create checkout session for subscription
+  // Keep legacy callers on an explicit upgrade path to the billing router.
   stripeCreateCheckout: protectedProcedure
     .input(
       z.object({
@@ -25,15 +25,19 @@ export const integrationsRouter = router({
         billingCycle: z.enum(["monthly", "yearly"]).default("monthly"),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      const tenantId = requireTenant(ctx.user.tenantId);
-      return service.stripeCreateCheckout(tenantId, input);
+    .mutation(() => {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "Use subscription.createCheckout to start a checkout session.",
+      });
     }),
 
-  // Stripe: get customer portal URL
-  stripePortal: protectedProcedure.query(async ({ ctx }) => {
-    const tenantId = requireTenant(ctx.user.tenantId);
-    return service.stripePortal(tenantId);
+  stripePortal: protectedProcedure.query(() => {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        "Use subscription.createPortalSession to open the billing portal.",
+    });
   }),
 
   // Shopify: connect store

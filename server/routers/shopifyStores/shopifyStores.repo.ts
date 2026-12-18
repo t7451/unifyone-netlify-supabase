@@ -58,6 +58,7 @@ export async function selectStoreOwnershipWithDomain(storeId: number) {
       userId: shopifyStores.userId,
       tenantId: shopifyStores.tenantId,
       shopDomain: shopifyStores.shopDomain,
+      status: shopifyStores.status,
     })
     .from(shopifyStores)
     .where(eq(shopifyStores.id, storeId))
@@ -83,14 +84,6 @@ export async function setStoreStatus(
 ) {
   const db = await requireDb();
   await db.update(shopifyStores).set({ status }).where(whereClause);
-}
-
-export async function setStoreLastSyncAt(
-  whereClause: SQL | undefined,
-  lastSyncAt: Date
-) {
-  const db = await requireDb();
-  await db.update(shopifyStores).set({ lastSyncAt }).where(whereClause);
 }
 
 export async function linkStoreToUser(

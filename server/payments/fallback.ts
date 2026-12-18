@@ -82,6 +82,40 @@ export function normalizeCheckoutOrigin(origin: string): string {
   return parsed.origin;
 }
 
+/** Billing requests that carry a session cookie must stay on an app origin. */
+export function trustedBillingOrigin(
+  origin: string,
+  env: NodeJS.ProcessEnv = process.env
+): string {
+  const target = new URL(normalizeCheckoutOrigin(origin));
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(
+    target.hostname
+  );
+  if (env.NODE_ENV !== "production" && loopback) return target.origin;
+
+  const knownOrigins = [
+    "https://1commerce.online",
+    env.PUBLIC_APP_URL,
+    env.APP_URL,
+    env.URL,
+    env.DEPLOY_URL,
+    env.DEPLOY_PRIME_URL,
+  ].flatMap(value => {
+    if (!value) return [];
+    try {
+      return [normalizeCheckoutOrigin(value)];
+    } catch {
+      return [];
+    }
+  });
+
+  if (target.protocol === "https:" && knownOrigins.includes(target.origin)) {
+    return target.origin;
+  }
+
+  throw new Error("Billing must start from a configured UnifyOne app URL.");
+}
+
 export function buildManualPaymentUrl(input: {
   origin: string;
   planSlug?: string | null;

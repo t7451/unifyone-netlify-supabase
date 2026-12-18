@@ -116,11 +116,18 @@ export function useDashboard() {
   const visibleRecentOrders = (recentOrders.data ?? []).slice(0, 5);
   const visibleTopProducts = topProductsSummary.data ?? [];
   const overview = dashboardOverview.data;
-  const operationsHealthy =
-    !dashboardOverview.isError &&
-    !revenueByDay.isError &&
-    !topProductsSummary.isError &&
-    !recentOrders.isError;
+  const dashboardQueries = [
+    dashboardOverview,
+    revenueByDay,
+    topProductsSummary,
+    recentOrders,
+  ];
+  const failedQueries = dashboardQueries.filter(query => query.isError).length;
+  const refreshing = dashboardQueries.some(query => query.isFetching);
+  const checksPassed = dashboardQueries.every(query => query.isSuccess);
+  function refreshDashboard() {
+    return Promise.allSettled(dashboardQueries.map(query => query.refetch()));
+  }
   const latestOrder = visibleRecentOrders[0];
 
   return {
@@ -145,7 +152,10 @@ export function useDashboard() {
     visibleRecentOrders,
     visibleTopProducts,
     overview,
-    operationsHealthy,
+    failedQueries,
+    refreshing,
+    checksPassed,
+    refreshDashboard,
     latestOrder,
   };
 }

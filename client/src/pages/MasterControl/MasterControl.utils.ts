@@ -1,10 +1,3 @@
-export function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
 export function emptyToNull(value: string) {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
@@ -41,10 +34,6 @@ export function recordFrom(value: unknown): Record<string, unknown> {
   return value && typeof value === "object"
     ? (value as Record<string, unknown>)
     : {};
-}
-
-export function recordsFrom(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? value.map(recordFrom) : [];
 }
 
 export function getString(source: unknown, keys: string[], fallback = "—") {
@@ -112,19 +101,10 @@ export function csvEscape(value: string | number | boolean | null | undefined) {
 
 export function healthForTenant(tenant: unknown) {
   const explicit = getNumber(tenant, ["healthScore", "overallHealthScore"], -1);
-  const status = getString(tenant, ["status"], "active");
-  const subscription = getString(tenant, ["subscriptionStatus"], "active");
-  const syncEnabled = getBoolean(tenant, ["shopifySyncEnabled"], false);
-  const score =
-    explicit >= 0
-      ? Math.min(100, Math.max(0, explicit))
-      : Math.max(
-          35,
-          94 -
-            (status === "suspended" || status === "cancelled" ? 35 : 0) -
-            (subscription === "past_due" ? 25 : 0) -
-            (!syncEnabled ? 8 : 0)
-        );
+  if (explicit < 0) {
+    return { score: null, label: "Unavailable", className: "bg-muted" };
+  }
+  const score = Math.min(100, explicit);
   if (score >= 80)
     return { score, label: "Healthy", className: "bg-emerald-500" };
   if (score >= 60) return { score, label: "Watch", className: "bg-amber-500" };

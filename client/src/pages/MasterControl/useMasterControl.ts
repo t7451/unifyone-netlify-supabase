@@ -1,15 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import {
-  PLATFORM_MODULES,
-  PROVISIONING_TEMPLATES,
-} from "./MasterControl.constants";
-import type {
-  ChatMessage,
-  ModuleFlag,
-  TenantForm,
-} from "./MasterControl.types";
+import { PROVISIONING_TEMPLATES } from "./MasterControl.constants";
+import type { ChatMessage, TenantForm } from "./MasterControl.types";
 import {
   csvEscape,
   downloadText,
@@ -20,15 +13,13 @@ import {
   getString,
   healthForTenant,
   recordFrom,
-  recordsFrom,
-  slugify,
 } from "./MasterControl.utils";
 
 export function useMasterControl() {
   const utils = trpc.useUtils();
   const status = trpc.masterControl.status.useQuery();
   const snapshot = trpc.masterControl.snapshot.useQuery(undefined, {
-    enabled: status.data?.canUseMasterControl === true,
+    enabled: status.isSuccess && status.data.canUseMasterControl === true,
   });
   const claimOwnerAccess = trpc.masterControl.claimOwnerAccess.useMutation({
     onSuccess: data => {
@@ -98,9 +89,16 @@ export function useMasterControl() {
     onError: error => toast.error(error.message),
   });
   const updateFeatureFlags = trpc.masterControl.updateFeatureFlags.useMutation({
-    onSuccess: () => {
-      toast.success("Feature flags updated");
-      void utils.masterControl.snapshot.invalidate();
+    onSuccess: async () => {
+      try {
+        await utils.masterControl.snapshot.cancel();
+        await utils.masterControl.snapshot.fetch(undefined, { staleTime: 0 });
+        toast.success("Saved feature flags refreshed");
+      } catch {
+        toast.warning(
+          "Flag saved. Refresh the owner dashboard to confirm its current value."
+        );
+      }
     },
     onError: error => toast.error(error.message),
   });
@@ -170,87 +168,15 @@ export function useMasterControl() {
     });
   }, [planById, tenantSearch, tenants]);
 
-  const featureRows = useMemo<ModuleFlag[]>(() => {
-    const supplied = recordsFrom(
-      snapshotRecord.featureFlags ?? snapshotRecord.moduleFlags
-    );
-    if (supplied.length) {
-      return supplied.map((row, index) => {
-        const name = getString(
-          row,
-          ["name", "module", "label"],
-          PLATFORM_MODULES[index] ?? "Module"
-        );
-        return {
-          key: getString(row, ["key", "id", "module"], slugify(name)),
-          name,
-          globalDefault: getBoolean(
-            row,
-            ["globalDefault", "enabled", "defaultEnabled"],
-            true
-          ),
-          tenantOverride: getString(
-            row,
-            ["tenantOverride", "override", "tenantValue"],
-            "inherit"
-          ),
-          rolloutPercent: getNumber(
-            row,
-            ["rolloutPercent", "rollout", "percentage"],
-            100
-          ),
-          flagMode:
-            getString(row, ["flagMode", "mode", "enforcement"], "soft") ===
-            "hard"
-              ? "hard"
-              : "soft",
-        };
-      });
-    }
-    return PLATFORM_MODULES.map((name, index) => ({
-      key: slugify(name),
-      name,
-      globalDefault: index !== 1,
-      tenantOverride: selectedTenant ? "inherit" : "select tenant",
-      rolloutPercent: [100, 35, 80, 60, 100, 100, 45, 70][index] ?? 100,
-      flagMode: index === 4 || index === 7 ? "hard" : "soft",
-    }));
-  }, [selectedTenant, snapshotRecord.featureFlags, snapshotRecord.moduleFlags]);
-
-  const metrics = useMemo(() => {
-    const activeTenants = tenants.filter(
-      tenant => tenant.status === "active"
-    ).length;
-    const mrr = tenants.reduce((sum, tenant) => {
-      const tenantMrr = getNumber(
-        tenant,
-        ["mrr", "monthlyRecurringRevenue"],
-        -1
-      );
-      if (tenantMrr >= 0) return sum + tenantMrr;
-      const plan = planById.get(String(tenant.planId));
-      return sum + getNumber(plan, ["priceMonthly", "monthlyPrice"], 0);
-    }, 0);
-    return {
-      activeTenants,
-      mrr,
-      kaiQueries: getNumber(
-        snapshotRecord,
-        ["kaiQueriesPerDay", "kaiQueriesToday"],
-        Math.max(tenants.length * 18, 42)
-      ),
-      errorRate: getNumber(
-        snapshotRecord,
-        ["errorRate", "platformErrorRate"],
-        0.7
-      ),
-      integrationHealth: getNumber(
-        snapshotRecord,
-        ["integrationHealth", "integrationHealthScore"],
-        91
-      ),
-    };
-  }, [planById, snapshotRecord, tenants]);
+  const platform = snapshot.data?.observability?.platformMetrics;
+  const usage = snapshot.data?.aiGovernance?.usageAnalytics;
+  const metrics = {
+    activeTenants: platform?.activeTenantCount,
+    mrr: snapshot.data?.billing?.totalMrr,
+    kaiQueries: usage?.requestsUsed,
+    failedWebhooks: platform?.webhookFailures30d,
+    activeUsers: platform?.activeUsers,
+  };
 
   useEffect(() => {
     if (!selectedTenantId && tenants[0]) {
@@ -275,9 +201,8 @@ export function useMasterControl() {
     });
   }, [selectedTenant]);
 
-  const isLoading = status.isLoading || snapshot.isLoading;
   const account = status.data?.account;
-  const canUse = status.data?.canUseMasterControl === true;
+  const canUse = status.isSuccess && status.data.canUseMasterControl === true;
   const needsClaim =
     status.data?.needsAdminClaim || status.data?.needsUsernameClaim;
 
@@ -322,7 +247,7 @@ export function useMasterControl() {
       "Plan",
       "MRR",
       "Status",
-      "Health",
+      "Risk score",
     ];
     const rows = filteredTenants.map(tenant => {
       const plan = planById.get(String(tenant.planId));
@@ -423,9 +348,7 @@ export function useMasterControl() {
     form,
     planById,
     filteredTenants,
-    featureRows,
     metrics,
-    isLoading,
     account,
     canUse,
     needsClaim,

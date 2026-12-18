@@ -49,6 +49,7 @@ import {
   Gift,
   Share2,
   Target,
+  Terminal,
   Workflow,
   Palette,
   Handshake,
@@ -68,6 +69,7 @@ import { SubscriptionWidget } from "./SubscriptionWidget";
 import { NotificationCenter } from "./NotificationCenter";
 import { Button } from "./ui/button";
 import { useSignupTracker } from "@/hooks/useSignupTracker";
+import { WorkspaceToolFinder } from "./WorkspaceToolFinder";
 import "./workspace.css";
 
 type NavItem = { icon: typeof LayoutDashboard; label: string; path: string };
@@ -108,6 +110,7 @@ const accountMenuItems: NavItem[] = [
   { icon: Sparkles, label: "AI Assistant", path: "/ai-assistant" },
   { icon: Bell, label: "Notifications", path: "/notifications" },
   { icon: Zap, label: "Integrations", path: "/integrations" },
+  { icon: Terminal, label: "Developer tools", path: "/developer" },
   { icon: Settings, label: "Settings", path: "/settings" },
   { icon: CreditCard, label: "Billing", path: "/billing" },
   { icon: UserPlus, label: "Team", path: "/team" },
@@ -118,6 +121,7 @@ const accountMenuItems: NavItem[] = [
 // to surface to commerce-first tenants. Operator-gated pages live in the gig
 // groups above, not here.
 const commerceMenuItems: NavItem[] = [
+  { icon: LayoutDashboard, label: "Commerce overview", path: "/dashboard" },
   { icon: Package, label: "Products", path: "/products" },
   { icon: ShoppingCart, label: "Orders", path: "/orders" },
   { icon: Users, label: "Customers", path: "/customers" },
@@ -277,7 +281,7 @@ function DashboardLayoutContent({
   // tenants get the inverse. Account items stay primary either way.
   const isCommerceFirst = (user?.primaryProduct ?? "gig") === "commerce";
   const navSections = navSectionsForProduct(isCommerceFirst);
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const { state, toggleSidebar, setOpenMobile, isMobile } = useSidebar();
   const [expandedSections, setExpandedSections] = useState<
     Record<string, boolean>
@@ -288,9 +292,8 @@ function DashboardLayoutContent({
   const activeMenuItem = allNavItems.find(item => item.path === location);
   const tenantQuery = trpc.tenant.list.useQuery(undefined, { retry: false });
   const tenantName =
-    (tenantQuery.data && tenantQuery.data.length > 0
-      ? tenantQuery.data[0].name
-      : null) ?? (isCommerceFirst ? "My Store" : "My Workspace");
+    tenantQuery.data?.find(tenant => tenant.id === user?.tenantId)?.name ??
+    (isCommerceFirst ? "My Store" : "My Workspace");
 
   useEffect(() => {
     if (isCollapsed) {
@@ -385,11 +388,18 @@ function DashboardLayoutContent({
                 >
                   {tenantName}
                 </span>
-                <ChevronDown
-                  className="w-3 h-3 shrink-0"
-                  style={{ color: "#b5bab7" }}
-                />
               </Link>
+            </div>
+          )}
+          {!isMobile && (
+            <div
+              className={isCollapsed ? "flex justify-center py-2" : "px-3 py-2"}
+            >
+              <WorkspaceToolFinder
+                groups={navSections}
+                iconOnly={isCollapsed}
+                onSelect={navigate}
+              />
             </div>
           )}
           {/* Product-aware, labeled nav groups. Each section stacks in normal
@@ -587,6 +597,11 @@ function DashboardLayoutContent({
               </span>
             </div>
             <div className="flex items-center gap-1 pr-2">
+              <WorkspaceToolFinder
+                groups={navSections}
+                iconOnly
+                onSelect={navigate}
+              />
               <NotificationCenter />
             </div>
           </div>

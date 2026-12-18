@@ -28,7 +28,7 @@ export const shopifyStoresRouter = router({
       return service.removeStore(ctx.user, input.storeId);
     }),
 
-  // Trigger a manual sync for a store (records intent, actual sync via n8n/webhook)
+  // Import the connected store's product catalog into its workspace.
   syncNow: protectedProcedure
     .input(z.object({ storeId: z.number() }))
     .mutation(async ({ ctx, input }) => {
