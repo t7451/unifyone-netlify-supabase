@@ -35,10 +35,8 @@ export function useOverviewTab() {
     refetchInterval: 60_000,
   });
 
-  const checks = health.data?.checks ?? {};
-  const allOk = Object.values(checks).every(Boolean);
-
-  return { health, keys, mcpHealth, mcpHealthData, stats, checks, allOk };
+  const checks = health.data?.checks;
+  return { health, keys, mcpHealth, mcpHealthData, stats, checks };
 }
 
 // ─── API Keys Tab ─────────────────────────────────────────────────────────────

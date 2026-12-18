@@ -108,12 +108,17 @@ function CopyButton({ text, id }: { text: string; id: string }) {
   );
 }
 
-function StatusDot({ ok }: { ok: boolean }) {
+function StatusDot({ ok }: { ok: boolean | null }) {
   return (
     <span
+      aria-hidden="true"
       className={cn(
         "inline-block w-2 h-2 rounded-full",
-        ok ? "bg-emerald-400" : "bg-red-400"
+        ok === null
+          ? "bg-muted-foreground"
+          : ok
+            ? "bg-emerald-400"
+            : "bg-red-400"
       )}
     />
   );
@@ -122,15 +127,24 @@ function StatusDot({ ok }: { ok: boolean }) {
 // ─── Overview Tab ─────────────────────────────────────────────────────────────
 
 function OverviewTab() {
-  const { health, keys, mcpHealth, mcpHealthData, stats, checks, allOk } =
+  const { health, keys, mcpHealth, mcpHealthData, stats, checks } =
     useOverviewTab();
+  const serviceChecks = health.isError || !checks ? [] : Object.entries(checks);
+  const databaseOk = health.isError ? undefined : checks?.database;
+  const mcpOk =
+    mcpHealth.isError || !mcpHealth.data
+      ? null
+      : mcpHealth.data.status === "ok";
+  const waiting = health.isLoading || mcpHealth.isLoading;
+  const unavailable = databaseOk === undefined || mcpOk === null;
+  const allOk = !waiting && databaseOk === true && mcpOk === true;
 
   return (
     <div className="space-y-6">
       {/* Platform Status */}
       <Card className="bg-card border-border">
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base text-foreground flex items-center gap-2">
               <Activity className="w-4 h-4 text-primary" />
               Platform Status
@@ -144,41 +158,72 @@ function OverviewTab() {
               )}
               variant="outline"
             >
-              {health.isLoading
-                ? "Checking…"
-                : allOk
-                  ? "All Systems Operational"
-                  : "Partial Degradation"}
+              <span role="status">
+                {waiting
+                  ? "Checking services…"
+                  : unavailable
+                    ? "Status incomplete"
+                    : allOk
+                      ? "Services reachable"
+                      : "Needs attention"}
+              </span>
             </Badge>
           </div>
         </CardHeader>
         <CardContent>
-          {health.isLoading ? (
-            <div className="flex items-center gap-2 text-muted-foreground text-sm">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Checking services…
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {Object.entries(checks).map(([service, ok]) => (
-                <div
-                  key={service}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/40 border border-border"
-                >
-                  <StatusDot ok={ok as boolean} />
-                  <span className="text-sm text-muted-foreground capitalize">
-                    {service}
-                  </span>
-                </div>
-              ))}
-              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/40 border border-border">
-                <StatusDot ok={mcpHealth.data?.status === "ok"} />
-                <span className="text-sm text-muted-foreground">
-                  MCP Worker
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {serviceChecks.map(([service, ok]) => (
+              <div
+                key={service}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/40 border border-border"
+              >
+                <StatusDot ok={ok} />
+                <span className="text-sm text-muted-foreground capitalize">
+                  {service}
+                </span>
+                <span className="ml-auto text-xs">
+                  {service === "database"
+                    ? ok
+                      ? "Reachable"
+                      : "Unavailable"
+                    : ok
+                      ? "Configured"
+                      : "Setup needed"}
                 </span>
               </div>
+            ))}
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/40 border border-border">
+              <StatusDot ok={mcpOk} />
+              <span className="text-sm text-muted-foreground">MCP Worker</span>
+              <span className="ml-auto text-xs">
+                {mcpHealth.isLoading
+                  ? "Checking"
+                  : mcpOk === null
+                    ? "Unavailable"
+                    : mcpOk
+                      ? "Passed"
+                      : "Failed"}
+              </span>
             </div>
+          </div>
+          {!waiting && unavailable && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {databaseOk === undefined &&
+                "Platform health checks are unavailable."}
+              {databaseOk !== undefined &&
+                "The MCP status check is unavailable."}
+            </p>
           )}
+          <Button
+            variant="outline"
+            className="mt-4 min-h-11"
+            disabled={health.isFetching || mcpHealth.isFetching}
+            onClick={() =>
+              void Promise.allSettled([health.refetch(), mcpHealth.refetch()])
+            }
+          >
+            Recheck services
+          </Button>
         </CardContent>
       </Card>
 
@@ -187,7 +232,11 @@ function OverviewTab() {
         {[
           {
             label: "Active API Keys",
-            value: keys.isLoading ? "…" : String(keys.data?.length ?? 0),
+            value: keys.isLoading
+              ? "…"
+              : keys.data
+                ? String(keys.data.length)
+                : "—",
             icon: Key,
             color: "text-primary",
           },

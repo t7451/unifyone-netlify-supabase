@@ -5,6 +5,7 @@ import {
   getProviderOrder,
   isPaymentProviderConfigured,
   normalizeCheckoutOrigin,
+  trustedBillingOrigin,
 } from "./paymentFallback";
 
 describe("payment fallback provider selection", () => {
@@ -112,5 +113,34 @@ describe("checkout origin normalization", () => {
     expect(() => normalizeCheckoutOrigin("javascript:alert(1)")).toThrow(
       /http or https/
     );
+  });
+});
+
+describe("authenticated billing origin", () => {
+  it("accepts the canonical app and the exact configured deploy preview", () => {
+    const env = {
+      NODE_ENV: "production",
+      DEPLOY_PRIME_URL: "https://review.example",
+    };
+    expect(trustedBillingOrigin("https://1commerce.online/billing", env)).toBe(
+      "https://1commerce.online"
+    );
+    expect(trustedBillingOrigin("https://review.example", env)).toBe(
+      "https://review.example"
+    );
+  });
+
+  it("only permits local HTTP during development", () => {
+    expect(
+      trustedBillingOrigin("http://localhost:3000", { NODE_ENV: "test" })
+    ).toBe("http://localhost:3000");
+    expect(() =>
+      trustedBillingOrigin("http://localhost:3000", { NODE_ENV: "production" })
+    ).toThrow(/configured UnifyOne app URL/);
+    expect(() =>
+      trustedBillingOrigin("https://unconfigured.example", {
+        NODE_ENV: "production",
+      })
+    ).toThrow(/configured UnifyOne app URL/);
   });
 });

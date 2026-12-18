@@ -264,19 +264,23 @@ test("switches saved expense modes without counting fuel and mileage costs twice
   ).toBeVisible();
 });
 
-test("an overnight tab updates its expense reporting date at the local month boundary", async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date("2026-10-31T23:59:50Z") });
-  const state = await fixture(page);
-  await page.goto("/work-insights");
-  await expect(
-    page.getByRole("heading", { name: "$191.25", exact: true })
-  ).toBeVisible();
-  expect(state.queries.at(-1)?.asOfDate).toBe("2026-10-31");
-  await page.clock.runFor(10_010);
-  await expect.poll(() => state.queries.at(-1)?.asOfDate).toBe("2026-11-01");
-  await expect(
-    page.getByText(/month or year through 2026-11-01/)
-  ).toBeVisible();
+test.describe("local reporting dates", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  test("an overnight tab updates its expense reporting date at the local month boundary", async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2026-10-31T23:59:50-07:00") });
+    const state = await fixture(page);
+    await page.goto("/work-insights");
+    await expect(
+      page.getByRole("heading", { name: "$191.25", exact: true })
+    ).toBeVisible();
+    expect(state.queries.at(-1)?.asOfDate).toBe("2026-10-31");
+    await page.clock.runFor(10_010);
+    await expect.poll(() => state.queries.at(-1)?.asOfDate).toBe("2026-11-01");
+    await expect(
+      page.getByText(/month or year through 2026-11-01/)
+    ).toBeVisible();
+  });
 });

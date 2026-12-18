@@ -318,23 +318,20 @@ test("OAuth settings cannot save unverified defaults when their load failed", as
   ).toHaveLength(0);
 });
 
-test("notification triggers require a loaded configuration before showing save controls", async ({
+test("notification inbox keeps unfinished trigger controls out of the workspace", async ({
   page,
 }) => {
-  const { failures, calls } = await fixture(page);
-  failures.add("notifications.listTriggers");
+  const { calls } = await fixture(page);
   await page.goto("/notifications");
-  await page.getByRole("tab", { name: "Triggers", exact: true }).click();
+  await expect(page.getByText("Your Notifications")).toBeVisible();
   await expect(
-    page.getByText("Could not load trigger configuration")
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Save", exact: true })
+    page.getByRole("tab", { name: "Triggers", exact: true })
   ).toHaveCount(0);
-  failures.delete("notifications.listTriggers");
-  await page.getByRole("button", { name: "Retry triggers" }).click();
-  await expect(page.getByText("Event Trigger Configuration")).toBeVisible();
   expect(
-    calls.filter(call => call.path === "notifications.upsertTrigger")
+    calls.filter(call =>
+      ["notifications.listTriggers", "notifications.upsertTrigger"].includes(
+        call.path
+      )
+    )
   ).toHaveLength(0);
 });

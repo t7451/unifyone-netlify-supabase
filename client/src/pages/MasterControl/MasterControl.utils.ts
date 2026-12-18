@@ -112,19 +112,10 @@ export function csvEscape(value: string | number | boolean | null | undefined) {
 
 export function healthForTenant(tenant: unknown) {
   const explicit = getNumber(tenant, ["healthScore", "overallHealthScore"], -1);
-  const status = getString(tenant, ["status"], "active");
-  const subscription = getString(tenant, ["subscriptionStatus"], "active");
-  const syncEnabled = getBoolean(tenant, ["shopifySyncEnabled"], false);
-  const score =
-    explicit >= 0
-      ? Math.min(100, Math.max(0, explicit))
-      : Math.max(
-          35,
-          94 -
-            (status === "suspended" || status === "cancelled" ? 35 : 0) -
-            (subscription === "past_due" ? 25 : 0) -
-            (!syncEnabled ? 8 : 0)
-        );
+  if (explicit < 0) {
+    return { score: null, label: "Unavailable", className: "bg-muted" };
+  }
+  const score = Math.min(100, explicit);
   if (score >= 80)
     return { score, label: "Healthy", className: "bg-emerald-500" };
   if (score >= 60) return { score, label: "Watch", className: "bg-amber-500" };

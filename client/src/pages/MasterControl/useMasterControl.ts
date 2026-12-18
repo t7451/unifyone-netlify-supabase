@@ -28,7 +28,7 @@ export function useMasterControl() {
   const utils = trpc.useUtils();
   const status = trpc.masterControl.status.useQuery();
   const snapshot = trpc.masterControl.snapshot.useQuery(undefined, {
-    enabled: status.data?.canUseMasterControl === true,
+    enabled: status.isSuccess && status.data.canUseMasterControl === true,
   });
   const claimOwnerAccess = trpc.masterControl.claimOwnerAccess.useMutation({
     onSuccess: data => {
@@ -217,40 +217,15 @@ export function useMasterControl() {
     }));
   }, [selectedTenant, snapshotRecord.featureFlags, snapshotRecord.moduleFlags]);
 
-  const metrics = useMemo(() => {
-    const activeTenants = tenants.filter(
-      tenant => tenant.status === "active"
-    ).length;
-    const mrr = tenants.reduce((sum, tenant) => {
-      const tenantMrr = getNumber(
-        tenant,
-        ["mrr", "monthlyRecurringRevenue"],
-        -1
-      );
-      if (tenantMrr >= 0) return sum + tenantMrr;
-      const plan = planById.get(String(tenant.planId));
-      return sum + getNumber(plan, ["priceMonthly", "monthlyPrice"], 0);
-    }, 0);
-    return {
-      activeTenants,
-      mrr,
-      kaiQueries: getNumber(
-        snapshotRecord,
-        ["kaiQueriesPerDay", "kaiQueriesToday"],
-        Math.max(tenants.length * 18, 42)
-      ),
-      errorRate: getNumber(
-        snapshotRecord,
-        ["errorRate", "platformErrorRate"],
-        0.7
-      ),
-      integrationHealth: getNumber(
-        snapshotRecord,
-        ["integrationHealth", "integrationHealthScore"],
-        91
-      ),
-    };
-  }, [planById, snapshotRecord, tenants]);
+  const platform = snapshot.data?.observability?.platformMetrics;
+  const usage = snapshot.data?.aiGovernance?.usageAnalytics;
+  const metrics = {
+    activeTenants: platform?.activeTenantCount,
+    mrr: snapshot.data?.billing?.totalMrr,
+    kaiQueries: usage?.requestsUsed,
+    failedWebhooks: platform?.webhookFailures30d,
+    activeUsers: platform?.activeUsers,
+  };
 
   useEffect(() => {
     if (!selectedTenantId && tenants[0]) {
@@ -275,9 +250,8 @@ export function useMasterControl() {
     });
   }, [selectedTenant]);
 
-  const isLoading = status.isLoading || snapshot.isLoading;
   const account = status.data?.account;
-  const canUse = status.data?.canUseMasterControl === true;
+  const canUse = status.isSuccess && status.data.canUseMasterControl === true;
   const needsClaim =
     status.data?.needsAdminClaim || status.data?.needsUsernameClaim;
 
@@ -322,7 +296,7 @@ export function useMasterControl() {
       "Plan",
       "MRR",
       "Status",
-      "Health",
+      "Risk score",
     ];
     const rows = filteredTenants.map(tenant => {
       const plan = planById.get(String(tenant.planId));
@@ -425,7 +399,6 @@ export function useMasterControl() {
     filteredTenants,
     featureRows,
     metrics,
-    isLoading,
     account,
     canUse,
     needsClaim,

@@ -50,9 +50,28 @@ export default function Dashboard() {
     visibleRecentOrders,
     visibleTopProducts,
     overview,
-    operationsHealthy,
+    failedQueries,
+    refreshing,
+    checksPassed,
+    refreshDashboard,
     latestOrder,
   } = useDashboard();
+  const missingOverview = dashboardOverview.isError ? "Unavailable" : "Loading";
+  const status = failedQueries
+    ? {
+        label: "Needs attention",
+        helper: `${failedQueries} of 4 data feeds need retry`,
+      }
+    : refreshing || !checksPassed
+      ? {
+          label: "Checking data",
+          helper: "Checking KPIs, charts, products and orders",
+        }
+      : {
+          label: "Data loaded",
+          helper: "All four dashboard data feeds responded",
+        };
+  const operationsHealthy = !refreshing && checksPassed && failedQueries === 0;
 
   return (
     <DashboardPageShell
@@ -70,15 +89,12 @@ export default function Dashboard() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => {
-              void dashboardOverview.refetch();
-              void revenueByDay.refetch();
-              void topProductsSummary.refetch();
-              void recentOrders.refetch();
-            }}
+            onClick={() => void refreshDashboard()}
+            disabled={refreshing}
+            aria-busy={refreshing}
             className="border-border bg-muted/40 text-foreground hover:bg-muted"
           >
-            Refresh command data
+            {refreshing ? "Refreshing dashboard…" : "Refresh command data"}
           </Button>
           <Button
             onClick={() => navigate("/orders")}
@@ -98,12 +114,17 @@ export default function Dashboard() {
             )}
           >
             <Activity className="mr-1.5 h-3.5 w-3.5" />
-            {operationsHealthy ? "All modules responsive" : "Needs attention"}
+            <span role="status">{status.label}</span>
           </Badge>
           <Badge variant="outline" className="border-border bg-muted/40">
             <Clock className="mr-1.5 h-3.5 w-3.5" />
-            Latest order{" "}
-            {latestOrder ? formatRelative(latestOrder.createdAt) : "pending"}
+            {latestOrder
+              ? `Latest order ${formatRelative(latestOrder.createdAt)}`
+              : recentOrders.isError
+                ? "Latest order unavailable"
+                : recentOrders.isLoading
+                  ? "Checking latest order"
+                  : "No recent orders"}
           </Badge>
         </>
       }
@@ -112,10 +133,10 @@ export default function Dashboard() {
           label: "MTD revenue",
           value: overview
             ? formatCompactCurrency(overview.revenueThisMonth)
-            : "Loading",
+            : missingOverview,
           helper: overview
             ? formatChange(overview.revenueChangePct)
-            : "Syncing analytics",
+            : undefined,
           icon: TrendingUp,
           tone: "emerald",
         },
@@ -123,10 +144,10 @@ export default function Dashboard() {
           label: "Order flow",
           value: overview
             ? overview.ordersThisMonth.toLocaleString()
-            : "Loading",
+            : missingOverview,
           helper: overview
             ? `${overview.paidOrdersThisMonth.toLocaleString()} paid this month`
-            : "Loading order pipeline",
+            : undefined,
           icon: ShoppingCart,
           tone: "cyan",
         },
@@ -134,19 +155,17 @@ export default function Dashboard() {
           label: "Customer base",
           value: overview
             ? overview.customersTotal.toLocaleString()
-            : "Loading",
+            : missingOverview,
           helper: overview
             ? `${overview.customersNewThisMonth.toLocaleString()} new this month`
-            : "Loading customer graph",
+            : undefined,
           icon: Users,
           tone: "violet",
         },
         {
-          label: "Ops posture",
-          value: operationsHealthy ? "Stable" : "Review",
-          helper: operationsHealthy
-            ? "KPIs, charts, products, and orders are online"
-            : "One or more dashboard queries need retry",
+          label: "Dashboard checks",
+          value: status.label,
+          helper: status.helper,
           icon: ShieldCheck,
           tone: operationsHealthy ? "emerald" : "amber",
         },
