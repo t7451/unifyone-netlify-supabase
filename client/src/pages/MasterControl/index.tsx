@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -41,7 +40,6 @@ import {
   Download,
   ExternalLink,
   FileJson,
-  Flag,
   Gift,
   KeyRound,
   Loader2,
@@ -75,6 +73,7 @@ import {
   healthForTenant,
 } from "./MasterControl.utils";
 import { useMasterControl } from "./useMasterControl";
+import { FeatureFlagMatrix } from "./FeatureFlagMatrix";
 
 export default function MasterControl() {
   const {
@@ -114,7 +113,6 @@ export default function MasterControl() {
     form,
     planById,
     filteredTenants,
-    featureRows,
     metrics,
     account,
     canUse,
@@ -729,122 +727,15 @@ export default function MasterControl() {
               </div>
             </TabsContent>
 
-            <TabsContent value="modules" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Flag className="h-4 w-4" /> Platform Modules & Feature
-                    Flags
-                  </CardTitle>
-                  <CardDescription>
-                    Matrix view for global defaults, tenant overrides, rollout
-                    percentage, and soft/hard enforcement.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Module</TableHead>
-                        <TableHead>Global Default</TableHead>
-                        <TableHead>Tenant Override</TableHead>
-                        <TableHead>Rollout %</TableHead>
-                        <TableHead>Soft / Hard Flag</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {featureRows.map(row => (
-                        <TableRow key={row.name}>
-                          <TableCell className="font-medium">
-                            {row.name}
-                          </TableCell>
-                          <TableCell>
-                            <Switch
-                              checked={row.globalDefault}
-                              disabled={updateFeatureFlags.isPending}
-                              aria-label={`${row.name} default`}
-                              onCheckedChange={checked =>
-                                updateFeatureFlags.mutate({
-                                  scope: "global",
-                                  flags: [
-                                    {
-                                      key: row.key,
-                                      enabled: checked,
-                                      rolloutPercent: row.rolloutPercent,
-                                      flagType: row.flagMode,
-                                    },
-                                  ],
-                                })
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={row.tenantOverride}
-                              disabled={updateFeatureFlags.isPending}
-                              onValueChange={value => {
-                                if (value !== "enabled" && value !== "disabled")
-                                  return;
-                                if (!selectedTenant) {
-                                  toast.error(
-                                    "Select a tenant before overriding a flag"
-                                  );
-                                  return;
-                                }
-                                updateFeatureFlags.mutate({
-                                  scope: "tenant",
-                                  tenantId: selectedTenant.id,
-                                  flags: [
-                                    {
-                                      key: row.key,
-                                      enabled: value === "enabled",
-                                      rolloutPercent: row.rolloutPercent,
-                                      flagType: row.flagMode,
-                                    },
-                                  ],
-                                });
-                              }}
-                            >
-                              <SelectTrigger className="w-40">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="inherit">inherit</SelectItem>
-                                <SelectItem value="enabled">enabled</SelectItem>
-                                <SelectItem value="disabled">
-                                  disabled
-                                </SelectItem>
-                                <SelectItem value="select tenant">
-                                  select tenant
-                                </SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>
-                            <div className="min-w-44 space-y-1">
-                              <Progress value={row.rolloutPercent} />
-                              <p className="text-xs text-muted-foreground">
-                                {row.rolloutPercent}% rollout
-                              </p>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={
-                                row.flagMode === "hard"
-                                  ? "destructive"
-                                  : "outline"
-                              }
-                            >
-                              {row.flagMode}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
+            <TabsContent value="modules">
+              <FeatureFlagMatrix
+                modules={modules}
+                workspaces={tenants}
+                selectedId={selectedTenantId}
+                onSelect={setSelectedTenantId}
+                pending={updateFeatureFlags.isPending}
+                save={updateFeatureFlags.mutateAsync}
+              />
             </TabsContent>
 
             <TabsContent value="ai" className="space-y-6">

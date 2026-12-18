@@ -1,15 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import {
-  PLATFORM_MODULES,
-  PROVISIONING_TEMPLATES,
-} from "./MasterControl.constants";
-import type {
-  ChatMessage,
-  ModuleFlag,
-  TenantForm,
-} from "./MasterControl.types";
+import { PROVISIONING_TEMPLATES } from "./MasterControl.constants";
+import type { ChatMessage, TenantForm } from "./MasterControl.types";
 import {
   csvEscape,
   downloadText,
@@ -20,8 +13,6 @@ import {
   getString,
   healthForTenant,
   recordFrom,
-  recordsFrom,
-  slugify,
 } from "./MasterControl.utils";
 
 export function useMasterControl() {
@@ -98,9 +89,16 @@ export function useMasterControl() {
     onError: error => toast.error(error.message),
   });
   const updateFeatureFlags = trpc.masterControl.updateFeatureFlags.useMutation({
-    onSuccess: () => {
-      toast.success("Feature flags updated");
-      void utils.masterControl.snapshot.invalidate();
+    onSuccess: async () => {
+      try {
+        await utils.masterControl.snapshot.cancel();
+        await utils.masterControl.snapshot.fetch(undefined, { staleTime: 0 });
+        toast.success("Saved feature flags refreshed");
+      } catch {
+        toast.warning(
+          "Flag saved. Refresh the owner dashboard to confirm its current value."
+        );
+      }
     },
     onError: error => toast.error(error.message),
   });
@@ -169,53 +167,6 @@ export function useMasterControl() {
       return haystack.includes(query);
     });
   }, [planById, tenantSearch, tenants]);
-
-  const featureRows = useMemo<ModuleFlag[]>(() => {
-    const supplied = recordsFrom(
-      snapshotRecord.featureFlags ?? snapshotRecord.moduleFlags
-    );
-    if (supplied.length) {
-      return supplied.map((row, index) => {
-        const name = getString(
-          row,
-          ["name", "module", "label"],
-          PLATFORM_MODULES[index] ?? "Module"
-        );
-        return {
-          key: getString(row, ["key", "id", "module"], slugify(name)),
-          name,
-          globalDefault: getBoolean(
-            row,
-            ["globalDefault", "enabled", "defaultEnabled"],
-            true
-          ),
-          tenantOverride: getString(
-            row,
-            ["tenantOverride", "override", "tenantValue"],
-            "inherit"
-          ),
-          rolloutPercent: getNumber(
-            row,
-            ["rolloutPercent", "rollout", "percentage"],
-            100
-          ),
-          flagMode:
-            getString(row, ["flagMode", "mode", "enforcement"], "soft") ===
-            "hard"
-              ? "hard"
-              : "soft",
-        };
-      });
-    }
-    return PLATFORM_MODULES.map((name, index) => ({
-      key: slugify(name),
-      name,
-      globalDefault: index !== 1,
-      tenantOverride: selectedTenant ? "inherit" : "select tenant",
-      rolloutPercent: [100, 35, 80, 60, 100, 100, 45, 70][index] ?? 100,
-      flagMode: index === 4 || index === 7 ? "hard" : "soft",
-    }));
-  }, [selectedTenant, snapshotRecord.featureFlags, snapshotRecord.moduleFlags]);
 
   const platform = snapshot.data?.observability?.platformMetrics;
   const usage = snapshot.data?.aiGovernance?.usageAnalytics;
@@ -397,7 +348,6 @@ export function useMasterControl() {
     form,
     planById,
     filteredTenants,
-    featureRows,
     metrics,
     account,
     canUse,

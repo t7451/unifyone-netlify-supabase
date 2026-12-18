@@ -181,6 +181,12 @@ pnpm 10.34.5 patch bump from #457 was not applied; redo it through the gate.
 - Keep the developer reference aligned with the application router. Authenticated
   billing requests use configured app origins, and legacy Stripe procedures
   direct callers to the subscription router.
+- The Master Control matrix reads stored flags for the selected workspace and
+  reloads the owner snapshot after a save. An all-workspace save writes to the
+  existing workspaces.
+- Square and PayPal keep processed webhook receipts intact when providers retry
+  delivery. The owner and callback rehearsal uses disposable accounts and a local
+  database. Provider sandbox sign-off still requires test accounts and credentials.
 
 ## When you finish
 

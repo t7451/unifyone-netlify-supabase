@@ -1,10 +1,3 @@
-export function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
 export function emptyToNull(value: string) {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
@@ -41,10 +34,6 @@ export function recordFrom(value: unknown): Record<string, unknown> {
   return value && typeof value === "object"
     ? (value as Record<string, unknown>)
     : {};
-}
-
-export function recordsFrom(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? value.map(recordFrom) : [];
 }
 
 export function getString(source: unknown, keys: string[], fallback = "—") {

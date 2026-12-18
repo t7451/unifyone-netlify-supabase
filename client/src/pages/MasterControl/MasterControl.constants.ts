@@ -1,16 +1,5 @@
 import type { ProvisioningTemplateKey } from "./MasterControl.types";
 
-export const PLATFORM_MODULES = [
-  "GigIQ",
-  "Tax Autopilot",
-  "UnifyAI",
-  "MoneyPulse",
-  "Commerce Engine",
-  "Kai",
-  "Affiliate Network",
-  "Webhooks",
-] as const;
-
 export const PROVISIONING_TEMPLATES = [
   {
     name: "Gig Worker Starter",

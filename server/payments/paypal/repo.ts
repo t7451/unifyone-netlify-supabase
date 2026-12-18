@@ -5,7 +5,7 @@
  * ../../db. Relocated verbatim from server/paypal.ts; identical queries,
  * identical side-effect order. No business logic lives here.
  */
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, ne } from "drizzle-orm";
 import { logger } from "../../_core/logger";
 import { errMsg } from "../../_core/errors";
 import {
@@ -78,6 +78,8 @@ export async function recordPayPalWebhookEvent(
       })
       .onConflictDoUpdate({
         target: paypalWebhookEvents.eventId,
+        // A retry must leave the completed receipt visible to the handler.
+        setWhere: ne(paypalWebhookEvents.status, "processed"),
         set: {
           status,
           errorMessage: errorMessage ?? null,

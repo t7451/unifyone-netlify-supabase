@@ -31,6 +31,27 @@ async function workspace(page: Page, baseURL = "http://localhost:3000") {
   });
   const calls: string[] = [];
   const failures = new Set<string>();
+  const flagWorkspaces = [
+    {
+      id: 1,
+      name: "Current workspace",
+      featureFlags: {
+        "revenue-command": {
+          enabled: false,
+          rolloutPercent: 0,
+          flagType: "hard",
+          source: "template",
+        },
+        "legacy-custom": true,
+      } as Record<string, unknown>,
+    },
+    {
+      id: 2,
+      name: "Other workspace",
+      featureFlags: {} as Record<string, unknown>,
+    },
+  ];
+  const flagWrites: unknown[] = [];
   const fixtureData: Record<string, unknown> = {
     "auth.me": {
       id: 7,
@@ -91,9 +112,9 @@ async function workspace(page: Page, baseURL = "http://localhost:3000") {
       },
     },
     "masterControl.snapshot": {
-      tenants: [],
+      tenants: flagWorkspaces,
       plans: [],
-      modules: [],
+      modules: [{ key: "revenue-command", label: "Revenue Command" }],
       observability: {
         platformMetrics: {
           activeTenantCount: 2,
@@ -127,8 +148,31 @@ async function workspace(page: Page, baseURL = "http://localhost:3000") {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith("/api/trpc/")) {
       const names = url.pathname.split("/api/trpc/")[1].split(",");
-      const responses = names.map(path => {
+      const requestBody =
+        route.request().method() === "POST"
+          ? route.request().postDataJSON()
+          : null;
+      const responses = names.map((path, index) => {
         calls.push(path);
+        if (
+          path === "masterControl.updateFeatureFlags" &&
+          !failures.has(path)
+        ) {
+          const input = requestBody?.[index]?.json ?? requestBody?.json;
+          flagWrites.push(input);
+          const targets =
+            input.scope === "global"
+              ? flagWorkspaces
+              : flagWorkspaces.filter(
+                  workspace => workspace.id === input.tenantId
+                );
+          for (const target of targets) {
+            for (const { key, ...value } of input.flags) {
+              target.featureFlags[key] = { ...value, source: input.scope };
+            }
+          }
+          return { result: { data: { json: { success: true } } } };
+        }
         return failures.has(path)
           ? {
               error: {
@@ -157,7 +201,7 @@ async function workspace(page: Page, baseURL = "http://localhost:3000") {
     }
     return route.continue();
   });
-  return { calls, failures };
+  return { calls, failures, flagWrites };
 }
 
 test("dashboard identifies the active workspace and recovers its failed data checks", async ({
@@ -283,4 +327,65 @@ test("developer status flags a failed health request and can recheck it", async 
     page.getByText("Status incomplete", { exact: true })
   ).toHaveCount(0);
   await expect(page.getByText("MCP Worker", { exact: true })).toBeVisible();
+});
+
+test("feature flags show saved values and read back an edit for the selected workspace", async ({
+  page,
+  baseURL,
+}) => {
+  const { calls, failures, flagWrites } = await workspace(page, baseURL);
+  await page.goto("/master-control");
+  await page.getByRole("tab", { name: "Modules" }).click();
+  const matrix = page.getByRole("list", { name: "Saved feature flags" });
+  const row = matrix
+    .getByRole("listitem")
+    .filter({ hasText: "Revenue Command" });
+  await expect(row).toContainText("Disabled");
+  await expect(row).toContainText(
+    "Provisioning template · 0% rollout · Hard mode"
+  );
+  await expect(matrix.getByText("legacy-custom")).toBeVisible();
+  const picker = page.getByLabel("Workspace", { exact: true });
+  await picker.selectOption("2");
+  await expect(row).toContainText("Unconfigured");
+  await expect(matrix.getByText("legacy-custom")).toHaveCount(0);
+
+  await row.getByRole("button", { name: "Configure Revenue Command" }).click();
+  const dialog = page.getByRole("dialog", { name: "Revenue Command" });
+  await dialog.getByLabel("Rollout percentage").fill("36");
+  failures.add("masterControl.updateFeatureFlags");
+  await dialog.getByRole("button", { name: "Save to Other workspace" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Fixture unavailable");
+  await expect(dialog.getByLabel("Rollout percentage")).toHaveValue("36");
+  expect(flagWrites).toHaveLength(0);
+
+  failures.clear();
+  const snapshots = calls.filter(
+    path => path === "masterControl.snapshot"
+  ).length;
+  await dialog.getByRole("button", { name: "Save to Other workspace" }).click();
+  await expect(row).toContainText(
+    "Workspace override · 36% rollout · Soft mode"
+  );
+  expect(
+    calls.filter(path => path === "masterControl.snapshot").length
+  ).toBeGreaterThan(snapshots);
+  expect(flagWrites).toEqual([
+    {
+      scope: "tenant",
+      tenantId: 2,
+      flags: [
+        {
+          key: "revenue-command",
+          enabled: true,
+          rolloutPercent: 36,
+          flagType: "soft",
+        },
+      ],
+    },
+  ]);
+  await picker.selectOption("1");
+  await expect(row).toContainText(
+    "Provisioning template · 0% rollout · Hard mode"
+  );
 });

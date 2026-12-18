@@ -26,15 +26,6 @@ export type TenantForm = {
   n8nWebhookUrl: string;
 };
 
-export type ModuleFlag = {
-  key: string;
-  name: string;
-  globalDefault: boolean;
-  tenantOverride: string;
-  rolloutPercent: number;
-  flagMode: "soft" | "hard";
-};
-
 export type ChatMessage = {
   role: "Kai" | "Owner";
   content: string;
